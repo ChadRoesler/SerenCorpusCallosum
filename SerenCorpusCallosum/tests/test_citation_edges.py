@@ -11,14 +11,14 @@ edges, on the rigid side. Pinned here:
   edge_of the citing fact, because the citation's reason), after the satellites
   and before the topic edges, round-robin across facts, budgeted, deduped
   against the packet; a count stays on the hit, the content is lifted off it
-- on by default, like the satellites (Chad, 24 Nov 2026, once measured); off: stripped, nothing added
+- on by default, like the satellites (24 Nov 2026, once measured); off: stripped, nothing added
 - a page counts them against its budget, and MAKES ROOM for them: a page is
   packed full, so an edge told to fit in what is left never rode (gauntlet
   stage C, 24 Nov 2026: citations 0, 3 and 8 identical to the digit on a page).
   The lowest-ranked rows give up exactly what the reasons cost, the lead does
   not move, and a page with no citing fact gives up nothing
-- citation_top: only the top N facts of the packet bring their reasons (Chad's
-  "topX loci facts get their reasons, and the weaker ones dont")
+- citation_top: only the top N facts of the packet bring their reasons (a top-X;
+  the weaker facts do not bring theirs)
 - the knobs are settable live and on the Knobs board
 """
 from __future__ import annotations

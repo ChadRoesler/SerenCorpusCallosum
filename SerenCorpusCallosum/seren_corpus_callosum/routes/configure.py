@@ -80,6 +80,27 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
         cfg.satellite_order = params.satellite_order
     if params.name_budget is not None:
         cfg.name_budget = max(0, params.name_budget)
+    if params.name_share is not None:
+        from ..names import clamp_share
+        cfg.name_share = clamp_share(params.name_share)
+    if params.edge_order is not None:
+        from ..config import _VALID_EDGE_ORDERS
+        if params.edge_order not in _VALID_EDGE_ORDERS:
+            raise HTTPException(422, f"unknown edge_order {params.edge_order!r}; valid: {list(_VALID_EDGE_ORDERS)}")
+        cfg.edge_order = params.edge_order
+    if params.edge_witness is not None:
+        cfg.edge_witness = bool(params.edge_witness)
+    if params.witness_share is not None:
+        cfg.witness_share = max(0.0, min(1.0, float(params.witness_share)))
+    if params.name_near is not None:
+        cfg.name_near = float(params.name_near)
+    if params.name_strong is not None:
+        cfg.name_strong = float(params.name_strong)
+    if params.edge_rows is not None:
+        from ..config import _VALID_EDGE_ROWS
+        if params.edge_rows not in _VALID_EDGE_ROWS:
+            raise HTTPException(422, f"unknown edge_rows {params.edge_rows!r}; valid: {list(_VALID_EDGE_ROWS)}")
+        cfg.edge_rows = params.edge_rows
     if params.citation_edges_enabled is not None:
         cfg.citation_edges_enabled = params.citation_edges_enabled
     if params.citation_budget is not None:
@@ -128,6 +149,9 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
 
     # Rebuild the live federation so the new values take effect immediately.
     request.app.state.federation = _rebuild_federation(request.app.state, cfg)
+    if params.name_share is not None:
+        # the rebuild keeps the install's tally and what it has counted; only its line moves
+        request.app.state.federation.names.set_share(cfg.name_share)
 
     # Build a summary of what changed
     changed = {}
@@ -149,7 +173,8 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
         changed["satellite_edges_enabled"] = cfg.satellite_edges_enabled
     if params.satellite_budget is not None:
         changed["satellite_budget"] = cfg.satellite_budget
-    for knob in ("satellite_share", "satellite_top", "satellites_per_core", "satellite_order", "name_budget"):
+    for knob in ("satellite_share", "satellite_top", "satellites_per_core", "satellite_order", "name_budget", "edge_rows", "name_share",
+                 "edge_order", "edge_witness", "witness_share", "name_near", "name_strong"):
         if getattr(params, knob) is not None:
             changed[knob] = getattr(cfg, knob)
     if params.citation_edges_enabled is not None:

@@ -47,7 +47,7 @@ from .names import NameTally, name_tokens, row_names, shared_names
 _TOKENS_PER_CANDIDATE = 16
 _LEAD_ROWS = 5      # a store's first rows speak for it when names are compared across stores (names.py)
 _NAME_FACTS = 3     # the packet's first facts are the ones whose names are asked of the stores that keep topics
-_NAME_STRONG = 1.0  # spreads inside its store's usual at which a fact may ask by name with nothing shared (fit.py)
+# (the two thresholds that sat here, _NAME_STRONG and _NAME_NEAR, are knobs since 29 Nov 2026: name_strong, name_near)
 
 
 @dataclass
@@ -112,6 +112,15 @@ def _collect_topics(fused: list[FusedHit]) -> list[str]:
     return out
 
 
+def _collect_topic_sets(fused: list[FusedHit]) -> list[list[str]]:
+    """The same tags as they came: one set per memory that carried any. The
+    context of a tag is the other tags on the same memory (26 Nov 2026),
+    so a store that weighs a match by its company needs to know who came with
+    whom. Flattened, 'sleep' off one memory and 'kitchen' off another looked
+    like two tags agreeing."""
+    return [tags for tags in (_split_topics(f.hit.metadata.get("topic")) for f in fused) if tags]
+
+
 class Federation:
     """Owns the adapters and runs the fan. Construct once, call search() many
     times. Stateless per-call beyond the adapters it holds.
@@ -126,9 +135,11 @@ class Federation:
         self._config = config
         self._transport = transport
         self._health = health_tracker or HealthTracker()
-        # Which names are on nearly everything in this house (names.py), learned
+        # Which names are on nearly everything in this install (names.py), learned
         # from every packet and handed on across a /configure rebuild like the habit.
-        self._names = names or NameTally()
+        # a tally handed in keeps its own share (it is the install's, and /configure
+        # moves its line); one made here starts at the configured share
+        self._names = names or NameTally(share=getattr(config, "name_share", None) or 0.15)
         # Each store's habit (fit.py): what its best hit usually looks like,
         # learned from every question so a store that sets rows aside
         # (options.habit_floor) does not start cold. Handed on across a
@@ -259,10 +270,10 @@ class Federation:
     def _mark_shares(self, fused: list[FusedHit]) -> None:
         """Put `shares` on every row that has a name in common with the lead
         rows of ANOTHER store: a memory's topic tags against a fact's project
-        and key (names.py; Chad, 25 Nov 2026: "MEMORY HAS TOPIC A PARALLEL TO
-        LOCIS KEYS"). A row that shares a name is on the subject the stores
+        and key (names.py, 25 Nov 2026: a memory's topics are the parallel to
+        Loci's keys). A row that shares a name is on the subject the stores
         agree about. One that shares none says the stores disagree and no more
-        than that. Names on nearly everything in this house are left out; the
+        than that. Names on nearly everything in this install are left out; the
         tally learns from the packet AFTER it is read."""
         mine = [(f, {n for n in row_names(f.hit) if not self._names.common(n)}) for f in fused]
         lead: dict[str, set[str]] = {}
@@ -297,10 +308,15 @@ class Federation:
         brought its own strangers. So a fact must be ON THE SUBJECT to bring
         anything, and there are two ways to be:
           by agreement  it shares a name with the other stores' lead rows
-                        (`shares`). It asks its project, its key whole, and
-                        the words it shares: the stores have already said
-                        those are the ones this question is about.
-          by strength   its distance sits at least _NAME_STRONG spreads inside
+                        (`shares`), and what it shares names it: at least
+                        half its chamber's own words, at least half its
+                        key's, or two words of a longer key (one word of a
+                        long key is a claim, not an agreement; see THE
+                        WITNESS below). It asks its
+                        project, its key whole, and the words it shares: the
+                        stores have already said those are the ones this
+                        question is about.
+          by strength   its distance sits at least name_strong spreads inside
                         its store's own usual (fit.py). It asks its project,
                         its key whole, and every word of the key that is not
                         on everything here. This is the fact that answers the
@@ -319,27 +335,48 @@ class Federation:
         orders what is tagged by how near it sits to the question and not
         by its date alone; and a fact's turn goes first to a TIER the edges
         do not hold yet. With two edges that is the settled core and this
-        week's note: the story and the news. Chad agreed to that, and to how
-        the two are then ordered: the nearer first, and at a tie short, then
-        near, then long."""
+        week's note: the story and the news. The two are then ordered the
+        nearer first, and at a tie short, then near, then long.
+
+        THE WITNESS, THIS WAY ROUND (26 Nov 2026). A fact that is on the
+        subject by STRENGTH has the question itself vouching for it, and what
+        it brings rides. A fact that is there only by AGREEMENT may be there
+        on one shared word, and that is where a homonym walks in: a question
+        about someone's sleep after a long day found the hippocampus's
+        sleep-cycle fact, it shared 'sleep' with the lead memories, and it brought two
+        notes about sleep inside Probe. So what such a fact brings is held to
+        the rule a fact store holds its own answers to: the episode's tags
+        must name the fact's chamber or its key (at least half of either's
+        own words), or have two words of a longer key; failing all three, the
+        episode must sit as near the question as its store's usual best
+        answer.
+        Each edge says how it is vouched (witness).
+        ALL OF THAT IS THE edge_witness KNOB, off as shipped (29 Nov 2026):
+        with it off a fact agrees on any name it shares, as in 5.8.0, and what
+        it brings rides unexamined."""
         capable = [b for b in self._stores if hasattr(b.adapter, "search_by_topic")]
         facts = [f for f in fused if f.rrf_score != 0.0 and (f.hit.metadata or {}).get("key") is not None][:_NAME_FACTS]
         if not capable or not facts:
             return fused
         asks: list[tuple[str, str, list[str]]] = []     # (fact id, its own store, the names it asks)
+        vouching: list[Optional[tuple[str, str]]] = []  # per ask: None when the fact is strong, else (project, key)
         for f in facts:
             md = f.hit.metadata or {}
             shares = [str(s) for s in md.get("shares") or []]
             close = self._fit.closeness(f.hit.store, f.hit.raw_distance)
-            strong = close is not None and close >= _NAME_STRONG
-            if not shares and not strong:
-                continue
+            strong = close is not None and close >= self._config.name_strong
             project, key = str(md.get("project") or "").lower(), str(md.get("key") or "").lower()
+            # with edge_witness, agreement is held to the witness too: sharing ONE word of its
+            # key with the lead memories is how the sleep-cycle fact got to ask about a man's sleep
+            agrees = bool(shares) and (not self._config.edge_witness or bool(self._names_vouch(project, key, set(shares))))
+            if not strong and not agrees:
+                continue
             words = set(shares) | ({t for t in name_tokens(key) if not self._names.common(t)} if strong else set())
             p_words = name_tokens(project)
             offers = [project] if p_words and not all(self._names.common(t) for t in p_words) else []
             offers += [key] + sorted(words - {project, key})
             asks.append((f.hit.id, f.hit.store, offers))
+            vouching.append(None if strong else (project, key))
         # A fact asks the OTHER stores by its name, never its own: since Loci
         # grew a lookup by name too (26 Nov 2026) its own store would answer
         # with the fact's siblings, and this edge is for the story, not for
@@ -355,7 +392,13 @@ class Federation:
         queues: list[list[Hit]] = [[] for _ in asks]
         for (i, _b), (_store, hits) in zip(calls, results):
             for h in hits:
-                h.metadata = {**(h.metadata or {}), "source": "name-edge", "edge_of": asks[i][0]}
+                marks = {"source": "name-edge", "edge_of": asks[i][0]}
+                if self._config.edge_witness:
+                    witness = "strong" if vouching[i] is None else self._episode_witness(h, *vouching[i])
+                    if witness is None:
+                        continue
+                    marks["witness"] = witness
+                h.metadata = {**(h.metadata or {}), **marks}
                 queues[i].append(h)
         edges: list[Hit] = []
         seen: set[str] = set()
@@ -422,7 +465,7 @@ class Federation:
         describes a thing without naming it (the epithet set) the RIGHT fact
         sits as far out as junk does: a floor at 1.0 would set aside half of
         those answers. Distance cannot tell far-because-unrelated from
-        far-because-asked-sideways. So: a knob for a house, not a default."""
+        far-because-asked-sideways. So: a knob for an install, not a default."""
         late: dict[str, list[Hit]] = {}
         for bound in self._stores:
             name, floor = bound.adapter.name, bound.habit_floor
@@ -731,8 +774,8 @@ class Federation:
         """Take every hit's inline `rests_on` off its metadata and hand them
         back by the citing fact's id. What stays on the row: how many there are
         (rests_on_n) and, since 25 Nov 2026, where each one lives
-        (rests_on_keys, "project/key"). Chad: "if content is cheap to carry
-        lets carry it, if its not then... we go to ids". The few reasons the
+        (rests_on_keys, "project/key"). Design note: content while it is cheap
+        to carry, ids when it is not. The few reasons the
         packet has room for ride in full as citation edges; every reason is
         at least NAMED on the fact that rests on it, and a Loci key is a name
         a reader can make sense of before fetching it."""
@@ -878,17 +921,141 @@ class Federation:
                                                cap=max(0, left - cost(reasons)))
         return rows, satellites, reasons
 
+    def _radiating(self, fused: list[FusedHit]) -> list[FusedHit]:
+        """The rows the topic edges radiate from. With edge_rows "all", every
+        one, as it always was. With "subject", only those on the subject, the
+        same two ways a fact has to be before it may ask by its name:
+
+          by agreement  the row's tags name one of the first rows of another
+                        store: a fact, by the witness rule (_names_vouch: half
+                        its chamber's or its key's own words, or two words of
+                        a longer key); or a row with tags of its own, by a
+                        whole tag the two share that is not on everything.
+          by strength   it sits at least name_near spreads inside its
+                        store's usual best answer (fit.py).
+
+        A store with no habit yet cannot be judged by strength, and its rows
+        radiate as before: cannot tell is not a no. An edge already in the
+        packet (a satellite) radiates when the row it hangs on does. Rows that
+        pass are marked `radiates`, so a packet says who spoke."""
+        if self._config.edge_rows != "subject":
+            return fused
+        lead_facts: dict[str, list[tuple[str, str]]] = {}
+        lead_tags: dict[str, set[str]] = {}
+        seated: dict[str, int] = {}
+        for f in fused:
+            if f.rrf_score == 0.0:
+                continue
+            s, md = f.hit.store, f.hit.metadata or {}
+            if seated.get(s, 0) >= _LEAD_ROWS:
+                continue
+            seated[s] = seated.get(s, 0) + 1
+            if md.get("key") is not None:
+                lead_facts.setdefault(s, []).append((str(md.get("project") or "").lower(), str(md.get("key") or "").lower()))
+            lead_tags.setdefault(s, set()).update(t for t in _split_topics(md.get("topic"))
+                                                  if not all(self._names.common(w) for w in name_tokens(t) or [t]))
+        speaking: list[FusedHit] = []
+        passed: set[str] = set()
+        for f in fused:
+            md = f.hit.metadata or {}
+            tags = _split_topics(md.get("topic"))
+            if not tags:
+                continue
+            if f.rrf_score == 0.0:                      # an edge: it speaks when what it hangs on does
+                if md.get("edge_of") in passed:
+                    speaking.append(f)
+                continue
+            said = {t for tag in tags for t in name_tokens(tag)}
+            others = [s for s in seated if s != f.hit.store]
+            agrees = any(self._names_vouch(p, k, said) for s in others for p, k in lead_facts.get(s, ())) or \
+                any(set(tags) & lead_tags.get(s, set()) for s in others)
+            close = self._fit.closeness(f.hit.store, f.hit.raw_distance)
+            if agrees or close is None or close >= self._config.name_near:
+                f.hit.metadata = {**md, "radiates": "agreement" if agrees else "strength" if close is not None else "no habit yet"}
+                speaking.append(f)
+                passed.add(f.hit.id)
+        return speaking
+
+    def _episode_witness(self, hit: Hit, project: str, key: str) -> Optional[str]:
+        """How an episode a fact brought by its name is vouched for, or None
+        when nothing vouches: the mirror of what a fact store says about its
+        own answers. Reads the episode's own tags, all of them, not only the
+        ones that matched."""
+        md = hit.metadata or {}
+        tags = set(_split_topics(md.get("topic")))
+        if key in tags:
+            return "key"
+        if project and project in tags:
+            return "chamber"
+        named = self._names_vouch(project, key, {t for tag in tags for t in name_tokens(tag)})
+        if named:
+            return named
+        close = self._fit.closeness(hit.store, hit.raw_distance)
+        return "near" if close is not None and close >= self._config.name_near else None
+
+    def _names_vouch(self, project: str, key: str, said: set[str]) -> Optional[str]:
+        """Whether a set of words names a fact, and how. One rule for both of
+        its names: the words name a thing when they have at least half
+        (witness_share) of that thing's OWN words. 'key' for its key ('vpn' is
+        half of vpn-access: a short key is nearly a name), 'chamber' for its
+        project, and 'pair' when they have two words of a longer key. One word
+        of a long key (one of the-whole-sleep-cycle-overview-map) names nothing:
+        None. Words that are on nearly everything in this install (names.py) are
+        nobody's own. The same rule a fact store applies to what it is asked
+        by name, and the same number is sent to it (own_share)."""
+        own = lambda name: {t for t in name_tokens(name) if not self._names.common(t)}   # noqa: E731
+        p_own, k_own = own(project), own(key)
+        share = self._config.witness_share
+        enough = lambda have, of: bool(have) and len(have) >= share * len(of)   # noqa: E731
+        if enough(k_own & said, k_own):
+            return "key"
+        if enough(p_own & said, p_own):
+            return "chamber"
+        if len(k_own & said) >= 2:
+            return "pair"
+        return None
+
+    def _vouched(self, hit: Hit) -> bool:
+        """Whether an edge a store sent by name may ride. Everything may,
+        except a fact answering to one word out of its key with nothing else
+        on that memory vouching for it (witness 'word'): that one needs to sit
+        at least name_near spreads inside its store's usual, and is then
+        marked 'near'. A store that says nothing about witnesses is taken at
+        its word, as before. Only asked when edge_witness is on."""
+        md = hit.metadata or {}
+        if md.get("witness") != "word":
+            return True
+        close = self._fit.closeness(hit.store, hit.raw_distance)
+        if close is None or close < self._config.name_near:
+            return False
+        hit.metadata = {**md, "witness": "near"}
+        return True
+
     async def _safe_topic_search(self, bound: _BoundStore, topics: list[str],
-                                 n: int, exclude_ids: list[str], query: Optional[str] = None
-                                 ) -> tuple[str, list[Hit]]:
+                                 n: int, exclude_ids: list[str], query: Optional[str] = None,
+                                 sets: Optional[list[list[str]]] = None) -> tuple[str, list[Hit]]:
         """Topic-edge twin of _safe_search: call one store's search_by_topic with
         a timeout; ANY failure -> empty list. Same graceful-degradation contract -
-        an edge join that errors just yields no edges, never sinks the packet."""
+        an edge join that errors just yields no edges, never sinks the packet.
+        What rides along is what the knobs ask for, and only to an adapter that
+        says it takes it: the order the store should rank by (edge_order, when
+        it is not the shipped one; takes_edge_order), and with edge_witness the
+        topics as they came, one set per memory, with the request to sort the
+        vouched first and the share that names a thing (takes_topic_sets)."""
         name = bound.adapter.name
+        extra: dict[str, Any] = {}
+        if query:
+            extra["query"] = query
+        if self._config.edge_order != "count" and getattr(bound.adapter, "takes_edge_order", False):
+            extra["order"] = self._config.edge_order
+        if self._config.edge_witness and getattr(bound.adapter, "takes_topic_sets", False):
+            extra["witness_first"] = True
+            extra["own_share"] = self._config.witness_share
+            if sets:
+                extra["sets"] = sets
         try:
             hits = await asyncio.wait_for(
-                (bound.adapter.search_by_topic(topics, n, exclude_ids=exclude_ids, query=query) if query
-                 else bound.adapter.search_by_topic(topics, n, exclude_ids=exclude_ids)),
+                bound.adapter.search_by_topic(topics, n, exclude_ids=exclude_ids, **extra),
                 timeout=self._config.per_store_timeout_s,
             )
             return name, list(hits) if hits else []
@@ -922,22 +1089,48 @@ class Federation:
           packet's episodes are about.
           the stores take turns, so the first store's matches cannot take
           every seat before the second is heard.
-          a topic made only of names that are on everything in this house
-          (names.py) is not asked: it matches everything and says nothing."""
-        topics = [t for t in _collect_topics(fused)
-                  if not (name_tokens(t) and all(self._names.common(w) for w in name_tokens(t)))]
+          a topic made only of names that are on everything in this install
+          (names.py) is not asked: it matches everything and says nothing.
+          the topics also go as they came, one set per memory, to a store
+          that weighs a match by its company (Loci). The context of a tag is
+          the other tags on the same memory.
+          THE WITNESS. A fact store says how each fact it sends is vouched
+          for. A chamber, a key (half its words or more), or two words off
+          one memory stand. A
+          fact answering to ONE word out of a long key ('sleep' off a memory
+          about a man sleeping, and a fact about the hippocampus's sleep
+          cycle) rides only if something else says it belongs: it sits at
+          least as near the question as its store's usual best answer
+          (fit.py, name_near). With no habit yet nothing vouches, and it
+          stays home. That is the same pair of tests a fact passes to ask by
+          its own name (_append_name_edges): agreement, or strength. The
+          witness, the sets and the spares are the edge_witness knob, off as
+          shipped; how the stores rank what they find is edge_order.
+          WHICH ROWS (edge_rows). "all": every row's tags are asked.
+          "subject": only the rows that are on the subject (_radiating).
+          a store that names witnesses is asked for more than will ride, so
+          a fact that is turned away does not leave its seat empty. A store
+          nothing can be turned away from is asked for the budget and no
+          more, as it always was."""
+        common = lambda t: bool(name_tokens(t)) and all(self._names.common(w) for w in name_tokens(t))   # noqa: E731
+        speaking = self._radiating(fused)
+        topics = [t for t in _collect_topics(speaking) if not common(t)]
         if not topics:
             return fused
+        sets = [kept for kept in ([t for t in tags if not common(t)] for tags in _collect_topic_sets(speaking)) if kept]
         capable = [b for b in self._stores
                    if hasattr(b.adapter, "search_by_topic")]
         if not capable:
             return fused
         count = self._config.edge_budget
         exclude = [f.hit.id for f in fused]
+        witness = self._config.edge_witness
+        spare = lambda b: (max(count * 3, 6) if witness and getattr(b.adapter, "takes_topic_sets", False)   # noqa: E731
+                           else count)
         results = await asyncio.gather(
-            *(self._safe_topic_search(b, topics, count, exclude, query) for b in capable)
+            *(self._safe_topic_search(b, topics, spare(b), exclude, query, sets) for b in capable)
         )
-        queues = [list(hits) for _name, hits in results]
+        queues = [[h for h in hits if not witness or self._vouched(h)] for _name, hits in results]
         edges: list[Hit] = []
         while len(edges) < count and any(queues):
             for q in queues:

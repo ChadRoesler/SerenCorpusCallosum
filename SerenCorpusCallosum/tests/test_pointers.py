@@ -1,8 +1,8 @@
 """
 Pointers on the docket (25 Nov 2026): what does not ride in full is at least named.
 
-Chad: "if content is cheap to carry lets carry it, if its not then... we go to
-ids, only cause a second look up for an id may be good to dredge through". The
+Design note: content while it is cheap to carry, ids when it is not, since a
+second look-up by id is a good way to dredge further. The
 content half already existed (a core's episodes and a fact's reasons ride as
 marked edges, within what the packet has room for). Pinned here, the id half:
 

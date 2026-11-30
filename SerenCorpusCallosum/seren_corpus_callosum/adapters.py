@@ -178,7 +178,7 @@ class SerenMemoryAdapter(_BaseAdapter):
                 # the episode - the 40 tokens that matched - and the core by id
                 # (the hit's id stays the core's, for get_memory and for the
                 # graders), not the core's 200-token retelling with the answer
-                # buried in metadata. On the wren set a 1,000-token page held
+                # buried in metadata. On one real store's set a 1,000-token page held
                 # four or five fat cores; 8 of its 33 hard misses were found
                 # and handed over as the wrong text. options.episode_rows
                 # turns it off for a side-by-side.
@@ -199,9 +199,13 @@ class SerenMemoryAdapter(_BaseAdapter):
             ))
         return hits
 
+    # This store ranks what a tag lookup finds the way it is asked to (federation._safe_topic_search).
+    takes_edge_order = True
+
     async def search_by_topic(self, topics: list[str], n: int,
                               exclude_ids: Optional[list[str]] = None,
-                              query: Optional[str] = None) -> list[Hit]:
+                              query: Optional[str] = None,
+                              order: Optional[str] = None) -> list[Hit]:
         """The ASSOCIATION edge: POST /by_topic (verified against SerenMemory's
         routes/search.py) - entries sharing a topic tag with the packet, by EXACT
         tag match, NOT vector similarity:
@@ -236,6 +240,10 @@ class SerenMemoryAdapter(_BaseAdapter):
             # to it (its three tiers share one embedder). A Memory from before 26 Nov
             # 2026 ignores the field and sends its old order: most tags, then newest.
             payload["query"] = query
+        if order:
+            # Only when it is not the shipped order (the federation decides): a Memory
+            # from before the field ignores it and sends its own.
+            payload["order"] = order
         resp = await self._transport.post_json(url, payload, headers=self._auth_headers)
         hits: list[Hit] = []
         for raw in (resp.get("hits") or []):
@@ -244,6 +252,8 @@ class SerenMemoryAdapter(_BaseAdapter):
             meta.setdefault("topic", raw.get("topic"))
             meta["matched_topics"] = raw.get("matched_topics") or []
             meta["overlap"] = raw.get("overlap")
+            if raw.get("strength") is not None:
+                meta["strength"] = raw.get("strength")   # the matched tags weighed by how rare each is in that store
             meta["source"] = "topic-edge"   # provenance: association, not similarity
             hits.append(Hit(
                 store=self.name,
@@ -328,9 +338,18 @@ class SerenLociAdapter(_BaseAdapter):
             ))
         return hits
 
+    # This store weighs a match by its company: send it the topics as they came,
+    # one set per memory (federation._safe_topic_search).
+    takes_topic_sets = True
+    takes_edge_order = True
+
     async def search_by_topic(self, topics: list[str], n: int,
                               exclude_ids: Optional[list[str]] = None,
-                              query: Optional[str] = None) -> list[Hit]:
+                              query: Optional[str] = None,
+                              sets: Optional[list[list[str]]] = None,
+                              order: Optional[str] = None,
+                              witness_first: bool = False,
+                              own_share: Optional[float] = None) -> list[Hit]:
         """The ASSOCIATION edge from the fact side: POST /by_name (Loci's
         routes/search.py, 26 Nov 2026) - the live facts filed under any of the
         packet's topics, by exact NAME (a project, a key, or words of either),
@@ -344,14 +363,27 @@ class SerenLociAdapter(_BaseAdapter):
 
         Mapped into Hits MARKED source='topic-edge', base_relevance 0.0 (a
         name match has no cosine), matched_topics the names that matched and
-        overlap how many. A Loci from before the route answers 404; the
-        federation's safe wrapper turns that into no edges."""
+        overlap how many, strength their weight by rarity, witness how the
+        fact is vouched for (key, chamber, pair, or a word alone). A Loci from
+        before the route answers 404; the federation's safe wrapper turns
+        that into no edges."""
         opts = self._cfg.options
         url = f"{self._cfg.url}{opts.get('name_search_path', '/by_name')}"
         payload: dict[str, Any] = {"names": list(topics), "n_results": self._clamp(n),
                                    "exclude_ids": list(exclude_ids or [])}
         if query:
             payload["query"] = query
+        if sets:
+            # The topics as they came, one set per memory: Loci holds a word out of a
+            # key to a second witness from the SAME memory. A Loci from before 26 Nov
+            # 2026 ignores the field and names no witness.
+            payload["sets"] = [list(g) for g in sets]
+        if order:
+            payload["order"] = order
+        if witness_first:
+            payload["witness_first"] = True
+        if own_share is not None:
+            payload["own_share"] = own_share
         resp = await self._transport.post_json(url, payload, headers=self._auth_headers)
         hits: list[Hit] = []
         for raw in (resp.get("hits") or []):
@@ -365,6 +397,8 @@ class SerenLociAdapter(_BaseAdapter):
                 native_score=float(len(matched)),
                 metadata={"project": raw.get("project"), "key": raw.get("key"), "why": raw.get("why"),
                           "match_kind": raw.get("match_kind"), "matched_topics": matched, "overlap": len(matched),
+                          **({"strength": raw["strength"]} if raw.get("strength") is not None else {}),
+                          **({"witness": raw["witness"]} if raw.get("witness") else {}),
                           "source": "topic-edge"},
             ))
         return hits

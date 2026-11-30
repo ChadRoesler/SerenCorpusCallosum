@@ -4,8 +4,8 @@ Satellites get room on a page (24 Nov 2026), the treatment the reasons got.
 A core's episodes rode as edges under satellite_budget, a COUNT: three for the
 whole packet however big the page, and on a page those three had to fit in
 what the rows left. On the Vellmarch ladder detail questions scored the same at
-1,000 and at 4,000 tokens on every rung. Chad: "we dont token budget but
-result count budget". Pinned here:
+1,000 and at 4,000 tokens on every rung. The budget is a count of results,
+not of tokens. Pinned here:
 
 - said nothing, the request Memory gets and the packet a search returns are what
   they were (satellite_share 0: the count, and only what the page has left)
@@ -13,7 +13,7 @@ result count budget". Pinned here:
   rows give way for exactly what they cost; the lead does not move; the count
   does not apply; a page with no satellites gives up nothing
 - the share caps them, and with the reasons they never pass half a page
-- satellite_top: only the top N cores bring theirs (Chad's top-X)
+- satellite_top: only the top N cores bring theirs (a top-X)
 - with a share, an episode already riding on its core's row is not repeated
 - satellites_per_core and satellite_order ride to Memory through its adapter,
   and a store's own options win; options.max_n raises a store's row ceiling,

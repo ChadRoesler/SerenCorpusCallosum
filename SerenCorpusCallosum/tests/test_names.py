@@ -1,17 +1,17 @@
 """
 Names: what two stores have in common (25 Nov 2026).
 
-Chad: "MEMORY HAS TOPIC A PARALLEL TO LOCIS KEYS". A memory's topic tags and a
+Memory's topics are the parallel to Loci's keys. A memory's topic tags and a
 fact's project and key are both names a person chose; they survive any
 embedder, where every score and distance the stores report does not. Pinned:
 
 - a row's names: its topic tags, a fact's project and key; '*' is no name
 - one word spelled two ways is one name (licence / license, satellite /
   satallite); a short word must match exactly; two different things that only
-  belong together stay two (serenchan / stackchan)
+  belong together stay two (server / service)
 - every row says which names it shares with the other store's lead rows, and a
   row that shares none says nothing; it changes no order
-- a name on nearly everything in the house is learned and left out, never listed
+- a name on nearly everything in the install is learned and left out, never listed
 - name edges: off by default; on, a fact's project and key are asked of the
   stores that keep topics and the episodes tagged with them are appended,
   marked, saying which fact brought them; never one already in the packet
@@ -78,7 +78,7 @@ def _ask(fed, n=10):
 
 
 KITCHEN = _mem(["kitchen, fridge", "seren-kitchen, punch-list", "design"])
-FACTS = _loci([("seren-kitchen", "own-mcp-door"), ("*", "updates-extra-retired"), ("wren", "left-handed-right-eye")])
+FACTS = _loci([("seren-kitchen", "own-mcp-door"), ("*", "updates-extra-retired"), ("alice", "prefers-dark-roast")])
 
 
 def test_a_rows_names():
@@ -97,7 +97,7 @@ def test_one_word_spelled_two_ways_is_one_name():
     assert same_name("australian", "austrailian"), "two slips in a long word"
     assert same_name("kitchen", "kitchens") and same_name("facts", "fact"), "a plural"
     assert not same_name("store", "stone"), "a short word must match exactly"
-    assert not same_name("serenchan", "stackchan"), "two things that belong together are still two things"
+    assert not same_name("server", "service"), "two things that belong together are still two things"
     assert not same_name("memory", "memoir") and not same_name("license", "silence")
     assert shared_names({"licence", "repos", "door"}, {"license", "kitchen"}) == ["licence"]
 
@@ -118,13 +118,13 @@ def test_every_row_says_which_names_it_shares_with_the_other_store():
 
 def test_a_name_on_everything_is_learned_and_left_out():
     tally = NameTally(warm=5, share=0.5)
-    assert not tally.common("seren"), "nothing is common before the house has been heard"
+    assert not tally.common("seren"), "nothing is common before the install has been heard"
     tally.note([{"seren", "kitchen"}, {"seren", "loci"}, {"seren", "probe"}, {"seren", "soma"}, {"seren", "margin"}, {"kitchen"}])
     assert tally.common("seren") and not tally.common("kitchen")
     assert tally.usual()["common"] == ["seren"] and tally.usual()["warm"] is True
     fed, _ = _fed(KITCHEN, FACTS, names=tally)
     by = {f.hit.id: f.hit.metadata.get("shares") for f in _ask(fed)}
-    assert by["f0"] == ["kitchen"] and by["m1"] == ["kitchen"], "the house's own name no longer counts as agreement"
+    assert by["f0"] == ["kitchen"] and by["m1"] == ["kitchen"], "the install's own name no longer counts as agreement"
     small = NameTally(window=2, warm=1, share=0.5)
     small.note([{"a"}, {"b"}, {"b"}])
     assert not small.common("a") and small.common("b"), "it forgets what fell out of the window"
@@ -210,7 +210,7 @@ def test_name_edges_take_one_of_each_tier_the_story_and_the_news():
     # the settled core nearest: it rides first, and the note after it
     fed2, _ = _fed(KITCHEN, FACTS, _kitchen_tagged(("c1", "long", 0.30), ("s1", "short", 0.50), ("s2", "short", 0.52)), name_budget=2)
     assert [e.id for e in _name_edges(_ask(fed2))] == ["c1", "s1"]
-    # a tie in distance: short before long (Chad: "a tie breaker is the db its from, short, near, long")
+    # a tie in distance: short before long (the tier breaks the tie: short, near, long)
     fed3, _ = _fed(KITCHEN, FACTS, _kitchen_tagged(("c1", "long", 0.50), ("s1", "short", 0.50)), name_budget=2)
     assert [e.id for e in _name_edges(_ask(fed3))] == ["s1", "c1"]
     # only one tier has anything: its two best
@@ -223,10 +223,10 @@ def test_name_edges_take_one_of_each_tier_the_story_and_the_news():
 
 def test_a_project_that_is_only_a_common_name_is_not_asked():
     tally = NameTally(warm=5, share=0.5)
-    tally.note([{"wren", "x"}] * 6)
-    fed, t = _fed(_mem(["nuc, deploy"]), _loci([("wren", "nuc-access")]), [], names=tally, name_budget=1)
+    tally.note([{"alice", "x"}] * 6)
+    fed, t = _fed(_mem(["vpn, deploy"]), _loci([("alice", "vpn-access")]), [], names=tally, name_budget=1)
     _ask(fed)
-    assert t.asked[0]["topics"] == ["nuc-access", "nuc"], "the house's own name tags everything and finds nothing"
+    assert t.asked[0]["topics"] == ["vpn-access", "vpn"], "the install's own name tags everything and finds nothing"
 
 
 def test_the_knob_is_live_on_the_board_and_the_tally_survives_a_configure(tmp_path):
@@ -242,5 +242,44 @@ def test_the_knob_is_live_on_the_board_and_the_tally_survives_a_configure(tmp_pa
         assert r.status_code == 200 and r.json()["changed"] == {"name_budget": 2}
         st = c.get("/stores").json()
         assert st["name_budget"] == 2 and "name_budget" in st["supported_knobs"]
-        assert st["names"]["rows"] == 300 and st["names"]["common"] == ["seren"], "the rebuild kept what the house had taught it"
+        assert st["names"]["rows"] == 300 and st["names"]["common"] == ["seren"], "the rebuild kept what the install had taught it"
         assert c.post("/configure", json={"name_budget": -4}).json()["changed"] == {"name_budget": 0}
+
+
+# -- the tally's line is a knob (27 Nov 2026): name_share ------------------------------------
+def test_the_share_a_name_must_pass_is_a_knob_and_one_is_never():
+    from seren_corpus_callosum.names import clamp_share
+    rows = [{"helix", "auth"}] * 3 + [{"helix", "billing"}] * 7          # auth on 30% of rows, helix on all
+    as_shipped, about_one_thing, never = NameTally(warm=5), NameTally(warm=5, share=0.5), NameTally(warm=5, share=1.0)
+    for t in (as_shipped, about_one_thing, never):
+        t.note(rows)
+    assert as_shipped.common("auth") and as_shipped.common("helix"), "at 15% a corpus's own subject is 'on everything'"
+    assert not about_one_thing.common("auth") and about_one_thing.common("helix"), "at 50% only its name is"
+    assert not never.common("helix") and never.usual()["common"] == [] and never.usual()["share"] == 1.0, "1.0 is never"
+    as_shipped.set_share(0.5)
+    assert not as_shipped.common("auth") and as_shipped.usual()["rows"] == 10, "the line moves; what was counted stays"
+    assert clamp_share(0) == clamp_share("lots") == clamp_share(-1) == 0.15 and clamp_share(7) == 1.0
+
+
+def test_name_share_is_read_from_config_and_live_on_the_board(tmp_path):
+    from fastapi.testclient import TestClient
+    from seren_corpus_callosum.app import create_app
+    from seren_corpus_callosum.config import load_config
+    assert FederationConfig.from_dict({"name_share": 0.4}).name_share == 0.4
+    assert FederationConfig.from_dict({}).name_share == 0.15 and FederationConfig.from_dict({"name_share": "x"}).name_share == 0.15
+    fed = Federation(FederationConfig(stores=[], name_share=0.4), Canned(_mem([]), _loci([]), []))
+    assert fed.names.share == 0.4, "a Callosum starts its tally at the configured share"
+    app = create_app(load_config(str(tmp_path / "nope.yaml")))
+    with TestClient(app) as c:
+        row = {r["key"]: r for r in c.get("/knobs").json()["federation"]}["name_share"]
+        assert row["default"] == 0.15 and row["runtime_settable"] is True and row["what"]
+        app.state.federation.names.note([{"helix", "auth"}] * 300)
+        assert c.get("/stores").json()["names"]["common"] == ["helix", "auth"] or set(c.get("/stores").json()["names"]["common"]) == {"helix", "auth"}
+        r = c.post("/configure", json={"name_share": 1.0})
+        assert r.status_code == 200 and r.json()["changed"] == {"name_share": 1.0}
+        st = c.get("/stores").json()
+        assert st["name_share"] == 1.0 and "name_share" in st["supported_knobs"]
+        assert st["names"]["rows"] == 300 and st["names"]["common"] == [] and st["names"]["share"] == 1.0, \
+            "the install's tally was kept and its line moved: nothing is on everything now"
+        c.post("/configure", json={"name_budget": 2})
+        assert c.get("/stores").json()["names"]["share"] == 1.0, "another knob's rebuild does not move it back"

@@ -82,6 +82,13 @@ class ConfigureRequest(BaseModel):
     satellites_per_core: Optional[int] = None
     satellite_order: Optional[str] = None
     name_budget: Optional[int] = None
+    edge_rows: Optional[str] = None           # "all" | "subject": which rows the topic edges radiate from
+    name_share: Optional[float] = None        # share of rows past which a name is "on everything". 1.0 = never
+    edge_order: Optional[str] = None          # "count" | "rarity": how the stores rank what a tag lookup finds
+    edge_witness: Optional[bool] = None       # hold a fact found on one word of its key to a second witness
+    witness_share: Optional[float] = None     # how much of a chamber's or key's own words names it (0..1)
+    name_near: Optional[float] = None         # spreads inside a store's usual at which nearness vouches
+    name_strong: Optional[float] = None       # spreads inside its store's usual at which a fact asks by name unshared
     citation_edges_enabled: Optional[bool] = None
     citation_budget: Optional[int] = None
     citation_top: Optional[int] = None

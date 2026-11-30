@@ -24,9 +24,8 @@ Federation._set_aside): a row sitting more than that many spreads past the
 store's usual best hit follows the others and rides only if there is room.
 
 WHAT IT WAS TRIED FOR AND IS NOT USED FOR (25 Nov 2026). A TILT: moving SEATS
-between stores by how close each store's best hit came. Chad: "something should
-be able to go: oh memory seems to fit more vs loci, or loci fits more than
-memory". The habit does call the store that holds the answer 73 to 79 times in
+between stores by how close each store's best hit came, so that something could
+say Memory fits this question better than Loci, or the other way round. The habit does call the store that holds the answer 73 to 79 times in
 100 on Vellmarch's frozen answers. But replayed as a tilt it lost: letting the
 closer store take seats cost four to six points on a 1,000-token page, because
 Memory holds episodes about the same things the facts are about and comes close

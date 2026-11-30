@@ -38,6 +38,8 @@ from .overlay import load_overlay, overlay_path_for
 # and stays pydantic-free (the engine import path stays light).
 from seren_meninges import ServerConfig, TlsConfig
 
+from .names import clamp_share  # noqa: E402 - names.py imports nothing from this package
+
 log = logging.getLogger("seren_corpus_callosum.config")
 
 
@@ -60,14 +62,38 @@ _DEFAULT_SATELLITES_PER_CORE = 3  # how many satellites Memory is asked to hand 
 _DEFAULT_SATELLITE_ORDER = "recent"  # which satellites: "recent" (newest) or "match" (the ones the question matched)
 _VALID_SATELLITE_ORDERS = ("recent", "match")
 _DEFAULT_NAME_BUDGET = 0         # episodes a fact may bring by its NAME (project, key) from the stores that keep topics. 0 = none
+_DEFAULT_NAME_SHARE = 0.15       # a name on more than this share of recent rows is "on everything" and is not asked. 1.0 = never
+_DEFAULT_EDGE_ORDER = "count"    # how the stores rank what a tag lookup finds: "count" (shipped) or "rarity"
+_VALID_EDGE_ORDERS = ("count", "rarity")
+_DEFAULT_EDGE_WITNESS = False    # hold a fact (or an episode) found on ONE word of a key to a second witness
+_DEFAULT_WITNESS_SHARE = 0.5     # how much of a chamber's or key's own words it takes to name it
+_DEFAULT_NAME_NEAR = 0.0         # spreads inside a store's usual best at which nearness vouches (fit.py)
+_DEFAULT_NAME_STRONG = 1.0       # spreads inside its store's usual at which a fact may ask by name with nothing shared
+_DEFAULT_EDGE_ROWS = "all"       # which rows the topic edges radiate from: "all", or "subject" (only rows on the subject)
+_VALID_EDGE_ROWS = ("all", "subject")
 _MAX_SATELLITE_SHARE = 0.5       # rows keep at least half a page: past that it is more footnote than answer
-_DEFAULT_CITATION_EDGES = True   # a fact hit brings the facts it rests on (Loci citations). On like the satellites, Chad's call 24 Nov 2026 once it was measured
+_DEFAULT_CITATION_EDGES = True   # a fact hit brings the facts it rests on (Loci citations). On like the satellites, since 24 Nov 2026 once it was measured
 _DEFAULT_CITATION_BUDGET = 3     # max cited facts appended (round-robin across the packet's facts)
 _DEFAULT_CITATION_TOP = 5        # only the top N facts of the packet bring their reasons; 0 = every fact may. Measured 24 Nov 2026 (Vellmarch, 44 skyway questions): top 5 found every answer the walk can; no gate cost the epithet set two questions on a 4k page
 _DEFAULT_HOPS = 1               # retrieval ROUNDS. 1 = single pass (today). 2 = one hop. Nano pays nothing at 1.
 _DEFAULT_HOP_TERMS = 4          # bridge terms lifted from round-1 to query round-2 (cheap: no LLM in the loop)
 _DEFAULT_HOP_BUDGET = 5         # max hop hits appended (bounded addendum, like edges - never competes for the n_results slots)
 _DEFAULT_BUDGET_TOKENS = None   # default page size in estimated tokens; None = the n_results packet (a caller's budget_tokens always wins)
+
+
+def _as_float(v: Any, default: float, lo: Optional[float] = None, hi: Optional[float] = None) -> float:
+    """A float knob: anything unreadable is the default; held to lo..hi when given."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return default
+    if v != v:                       # NaN
+        return default
+    if lo is not None:
+        v = max(lo, v)
+    if hi is not None:
+        v = min(hi, v)
+    return v
 
 
 def clamp_satellite_share(v: Any) -> float:
@@ -193,14 +219,14 @@ class FederationConfig:
     # packet however big the page, and on a page those three had to fit in
     # what the rows left: on the Vellmarch ladder detail questions scored the
     # same at 1,000 and 4,000 tokens on every rung (0.62 / 0.62 at the base).
-    # Chad: "we dont token budget but result count budget".
+    # Design note: the budget is a count of results, not of tokens.
     #   satellite_share     the fraction of a page satellites may take. They are
     #                       picked FIRST and the lowest-ranked rows give way for
     #                       exactly what they cost; the count does not apply.
     #                       0 keeps the old behaviour. Capped at one half, and
     #                       satellites and reasons together never pass half a page.
     #   satellite_top       only the top N cores of the packet bring satellites
-    #                       (Chad's top-X, as citation_top). 0 = every core.
+    #                       (a top-X, as citation_top). 0 = every core.
     #   satellites_per_core how many Memory is asked for per core (it sent 3).
     #   satellite_order     "recent": the newest. "match": the episodes that
     #                       matched the question, nearest first (Memory's
@@ -213,14 +239,78 @@ class FederationConfig:
     satellite_order: str = _DEFAULT_SATELLITE_ORDER
     # NAME edges (25 Nov 2026). The topic edges start from the packet's
     # MEMORIES: their tags are asked of the stores that keep topics. A fact
-    # has no tag, but it has a name: its project and its key (Chad: "MEMORY
-    # HAS TOPIC A PARALLEL TO LOCIS KEYS"). With name_budget > 0 the names of
+    # has no tag, but it has a name: its project and its key (a memory's
+    # topics are the parallel to Loci's keys). With name_budget > 0 the names of
     # the packet's first facts are asked the same way, and up to this many
     # episodes tagged with them are appended, marked source='name-edge' with
     # edge_of naming the fact. Off by default: seen working on one real
     # memory, not yet measured on a benchmark, and it only finds anything
     # where topics name things.
     name_budget: int = _DEFAULT_NAME_BUDGET
+    # WHICH ROWS RADIATE (26 Nov 2026). The topic edges ask the stores for
+    # whatever carries the packet's tags, and the tags were every row's. When
+    # a store's rows are off the subject, so are their tags, and the edges
+    # are honest strangers: a question about the repos' licence asked four
+    # unrelated tags off Memory's rows and brought three notes about none of
+    # it; "how do I reach the vpn" asked 31 tags.
+    # No witness can turn those away, the tags really do name those things.
+    #   "all"      every row's tags are asked. As it always was.
+    #   "subject"  a row's tags are asked only when the row is on the
+    #              subject, the same two ways a fact has to be before it may
+    #              ask by its name: by AGREEMENT (its tags name one of the
+    #              other stores' first rows) or by STRENGTH (it sits at least
+    #              as near the question as its store's usual best answer).
+    #              A store with no habit yet cannot be judged by strength,
+    #              and its rows radiate as before; so does a satellite whose
+    #              core does. Rows that radiate are marked `radiates`.
+    # "all" by default: seen on one real memory, not measured on a benchmark,
+    # and in an install with one store there is nobody to agree with, so only
+    # the nearer half of its answers would radiate.
+    edge_rows: str = _DEFAULT_EDGE_ROWS
+    # WHEN A NAME IS "ON EVERYTHING" (27 Nov 2026). The Callosum counts the names
+    # on the rows it hands out (names.py) and stops asking the stores by a name
+    # that is on more than this share of them: in an install, its own name and
+    # its person's tag nearly everything and find everything. 0.15 was set on
+    # one such install. Measured through Probe the same week, on corpora that
+    # are ABOUT one thing it is far too low: a helix corpus learned helix,
+    # auth, gateway, port and billing as names on everything, which are the
+    # very things its questions ask about, and once warm its topic edges added
+    # nothing (briefing coverage 0.681 cold with edges, 0.670 warm, the same
+    # as no edges at all, over 59 briefings). With the tally off the same
+    # edges rescued 4 answers of 57 where they had rescued 3. In the install the
+    # line was drawn for, turning it off changed no answer and cost tokens.
+    # So it is a knob: 0.15 as shipped, higher for a store about one subject,
+    # 1.0 for never.
+    name_share: float = _DEFAULT_NAME_SHARE
+    # THE EDGE TWEAKS OF 26 NOV 2026, EACH A KNOB, EACH OFF AS SHIPPED (29 Nov).
+    # They were built always-on in one afternoon and then measured through
+    # Probe: level with 5.8.0 on 59 briefings, one answer gained on one set
+    # and two lost on another. Not good enough to impose; worth being able to
+    # measure one at a time, which is what a knob is for: every tweak gets a
+    # knob or a setting, so Probe can test each one.
+    #   edge_order     how the stores are asked to rank what a tag (or name)
+    #                  lookup finds. "count": most shared tags, then nearest
+    #                  (shipped). "rarity": the tags weighed by how rare each
+    #                  is in that store, times nearness to the question.
+    #   edge_witness   false: every fact a tag lookup finds may ride, and a
+    #                  fact agrees with the lead memories on any shared name
+    #                  (shipped). true: a fact found on ONE word out of its
+    #                  key needs a second witness, in both directions (the
+    #                  topics travel as one set per memory, and a lone word
+    #                  rides only if it is near the question).
+    #   witness_share  how much of a chamber's or a key's OWN words it takes
+    #                  to name it. 0.5 is where it was drawn; it turned away
+    #                  auth_jwt_leeway for answering to one word of three.
+    #   name_near      spreads inside a store's usual best at which nearness
+    #                  vouches for a lone word, and at which a row radiates
+    #                  under edge_rows "subject". 0 is "as near as usual".
+    #   name_strong    spreads inside its store's usual at which a fact may
+    #                  ask by its name with nothing shared.
+    edge_order: str = _DEFAULT_EDGE_ORDER
+    edge_witness: bool = _DEFAULT_EDGE_WITNESS
+    witness_share: float = _DEFAULT_WITNESS_SHARE
+    name_near: float = _DEFAULT_NAME_NEAR
+    name_strong: float = _DEFAULT_NAME_STRONG
     # FACT -> FACT edges (24 Nov 2026), the satellites' twin on the rigid side.
     # A Loci fact can rest on others (a citation: "this holds because that
     # does"). With this on, the fan asks Loci for each hit's citations inline
@@ -228,15 +318,15 @@ class FederationConfig:
     # (source='citation-edge', edge_of naming the fact that cites them) after
     # the satellites and before the topic edges; the budget is shared
     # round-robin across the packet's facts. ON by default since 24 Nov 2026,
-    # as the satellites are (Chad: "we follow suit with what we got with sats
-    # since wed want a good base for it"): scored on Vellmarch's 44 skyway
+    # as the satellites are (follow suit with the satellites, for a good base
+    # to build on): scored on Vellmarch's 44 skyway
     # questions it took a 1,000-token page from 0.43 to 1.00 with the top five
     # facts' reasons and moved no ordinary set. A store with no citations, or a
     # Loci from before them, sends none and the packet is what it was.
     citation_edges_enabled: bool = _DEFAULT_CITATION_EDGES
     citation_budget: int = _DEFAULT_CITATION_BUDGET
-    # Chad, 24 Nov 2026: "do we do a limit of topX loci facts get their reasons? and
-    # the weaker ones dont?" A relevance gate, not only a cap: a fact far down the
+    # Design note, 24 Nov 2026: only the top X Loci facts get their reasons, and
+    # the weaker ones don't. A relevance gate, not only a cap: a fact far down the
     # packet is less likely to be what was asked about, and on a page its reasons
     # cost room the ranked rows could have had. 0 = no gate.
     citation_top: int = _DEFAULT_CITATION_TOP
@@ -306,6 +396,14 @@ class FederationConfig:
             log.warning("unknown satellite_order %r in federation config (known: %s); falling back to %r",
                         order, list(_VALID_SATELLITE_ORDERS), _DEFAULT_SATELLITE_ORDER)
             order = _DEFAULT_SATELLITE_ORDER
+        edge_order = str(d.get("edge_order", _DEFAULT_EDGE_ORDER))
+        if edge_order not in _VALID_EDGE_ORDERS:
+            log.warning("unknown edge_order %r; valid: %s. Using %r.", edge_order, list(_VALID_EDGE_ORDERS), _DEFAULT_EDGE_ORDER)
+            edge_order = _DEFAULT_EDGE_ORDER
+        edge_rows = str(d.get("edge_rows", _DEFAULT_EDGE_ROWS))
+        if edge_rows not in _VALID_EDGE_ROWS:
+            log.warning("unknown edge_rows %r; valid: %s. Using %r.", edge_rows, list(_VALID_EDGE_ROWS), _DEFAULT_EDGE_ROWS)
+            edge_rows = _DEFAULT_EDGE_ROWS
         return cls(
             stores=stores,
             k=int(d.get("k", _DEFAULT_K)),
@@ -323,6 +421,13 @@ class FederationConfig:
             satellites_per_core=max(0, int(d.get("satellites_per_core", _DEFAULT_SATELLITES_PER_CORE))),
             satellite_order=order,
             name_budget=max(0, int(d.get("name_budget", _DEFAULT_NAME_BUDGET) or 0)),
+            edge_rows=edge_rows,
+            name_share=clamp_share(d.get("name_share", _DEFAULT_NAME_SHARE)),
+            edge_order=edge_order,
+            edge_witness=bool(d.get("edge_witness", _DEFAULT_EDGE_WITNESS)),
+            witness_share=_as_float(d.get("witness_share"), _DEFAULT_WITNESS_SHARE, 0.0, 1.0),
+            name_near=_as_float(d.get("name_near"), _DEFAULT_NAME_NEAR),
+            name_strong=_as_float(d.get("name_strong"), _DEFAULT_NAME_STRONG),
             citation_edges_enabled=bool(d.get("citation_edges_enabled", _DEFAULT_CITATION_EDGES)),
             citation_budget=max(0, int(d.get("citation_budget", _DEFAULT_CITATION_BUDGET))),
             citation_top=max(0, int(d.get("citation_top", _DEFAULT_CITATION_TOP))),

@@ -6,16 +6,16 @@ Names: what two stores have in common when their numbers have nothing.
 
 A whole day (25 Nov 2026) went into finding a ruler both stores could be held
 to: their scores cannot be compared, their distances are in different units,
-and any number either reports moves when its embedder changes. Then Chad:
-"MEMORY HAS TOPIC A PARALLEL TO LOCIS KEYS". A memory carries topic tags; a
+and any number either reports moves when its embedder changes. The answer was
+that Memory's topics are the parallel to Loci's keys. A memory carries topic tags; a
 fact lives at a project and a key. Both are NAMES a person chose, they survive
 every model swap, and they can be read.
 
 Checked the same night on a real memory, eight questions, each of Loci's top
 eight facts against the names on the top five memories: a question no fact
-answered (a good day off) had 0 of 8 facts sharing a name, which no distance
-had been able to say; a question about the kitchen had 8 of 8; the two facts
-about a face shared "face" and the six beside them shared nothing.
+answered had 0 of 8 facts sharing a name, which no distance had been able to
+say; a question about one project had 8 of 8; the two facts about the thing
+asked shared its name and the six beside them shared nothing.
 
 What a shared name means, and does not:
   shared     the stores AGREE what the question is about; the row is on the subject
@@ -28,8 +28,8 @@ What a shared name means, and does not:
     row_names     a row's names: its topic tags, and a fact's project and key
     same_name     equal, or one word spelled two ways (licence / license,
                   satellite / satallite); never two different things that only
-                  belong together (serenchan / stackchan)
-    NameTally     which names are on nearly everything in THIS house and so say
+                  belong together (server / service)
+    NameTally     which names are on nearly everything in THIS install and so say
                   nothing. Learned, never listed: no name is built in.
 
 It only works where topics name things. A topic that is a kind of event
@@ -50,7 +50,7 @@ COMMON_SHARE = 0.15    # a name on more than this share of the rows says nothing
 
 # Words that hold a key together and name nothing ("the-punch-list-lives-in-the-
 # kitchen"). English, few, and only the kind no one tags a memory with; the
-# words a HOUSE overuses are learned by the tally, never listed here.
+# words an INSTALL overuses are learned by the tally, never listed here.
 _GLUE = frozenset({"the", "and", "for", "but", "not", "with", "from", "that", "this", "are", "was", "its"})
 
 
@@ -110,10 +110,20 @@ def shared_names(mine: Iterable[str], theirs: Iterable[str]) -> list[str]:
     return sorted(n for n in set(mine) if any(same_name(n, t) for t in theirs))
 
 
+def clamp_share(v) -> float:
+    """A share of the rows, held to (0, 1]. Anything unreadable, or zero or less
+    (which would call every name common and ask nothing), is the default."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return COMMON_SHARE
+    return COMMON_SHARE if v <= 0 else min(v, 1.0)
+
+
 class NameTally:
-    """Which names are on nearly everything here. A house's own name, its
+    """Which names are on nearly everything here. An install's own name, its
     person's, its partner's turn up in most tags and say nothing about any one
-    question; which names those are differs house to house, so they are
+    question; which names those are differs install to install, so they are
     counted, not listed. Until WARM rows have been seen nothing is common."""
 
     def __init__(self, window: int = WINDOW, warm: int = WARM, share: float = COMMON_SHARE):
@@ -135,10 +145,19 @@ class NameTally:
         n = len(self._rows)
         return n >= self._warm and self._count.get(name, 0) / n > self._share
 
+    @property
+    def share(self) -> float:
+        return self._share
+
+    def set_share(self, share: float) -> None:
+        """Change how much of the rows a name must be on to be called common.
+        What has been counted stays: only the line moves. 1.0 is never."""
+        self._share = clamp_share(share)
+
     def usual(self) -> dict:
         """For a person to read: how many rows it is built from and which names
         it currently holds to be on everything."""
         n = len(self._rows)
         common = sorted((k for k, v in self._count.items() if n >= self._warm and v / n > self._share),
                         key=lambda k: -self._count[k])
-        return {"rows": n, "warm": n >= self._warm, "common": common[:40]}
+        return {"rows": n, "warm": n >= self._warm, "share": self._share, "common": common[:40]}

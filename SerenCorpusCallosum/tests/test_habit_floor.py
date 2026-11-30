@@ -44,7 +44,7 @@ def _mem(best: float = 0.50, n: int = 12) -> dict:
 
 def _loci(best: float = 1.00, n: int = 12, step: float = 0.02) -> dict:
     return {"finder": "hybrid", "hits": [{"id": f"f{i:02}", "project": "w", "key": f"fact.{i:02}",
-                                          "value": "a thing the house holds to be true", "why": None, "score": 0.95,
+                                          "value": "a thing the install holds to be true", "why": None, "score": 0.95,
                                           "match_kind": "hybrid", "raw_distance": best + i * step} for i in range(n)]}
 
 

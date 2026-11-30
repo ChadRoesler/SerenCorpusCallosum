@@ -29,7 +29,8 @@ from ..config import (
     _DEFAULT_BUDGET_TOKENS, _DEFAULT_CITATION_BUDGET, _DEFAULT_CITATION_EDGES, _DEFAULT_CITATION_TOP,
     _DEFAULT_EDGE_BUDGET, _DEFAULT_EDGES_ENABLED, _DEFAULT_FETCH_MULTIPLIER,
     _DEFAULT_FLOOR, _DEFAULT_FUSION_MODE, _DEFAULT_HOP_BUDGET, _DEFAULT_HOP_TERMS, _DEFAULT_HOPS, _DEFAULT_K,
-    _DEFAULT_MIN_PER_STORE, _DEFAULT_N_RESULTS, _DEFAULT_NAME_BUDGET, _DEFAULT_SATELLITE_BUDGET, _DEFAULT_SATELLITE_EDGES,
+    _DEFAULT_EDGE_ROWS, _DEFAULT_NAME_SHARE, _DEFAULT_EDGE_ORDER, _DEFAULT_EDGE_WITNESS, _DEFAULT_WITNESS_SHARE,
+    _DEFAULT_NAME_NEAR, _DEFAULT_NAME_STRONG, _DEFAULT_MIN_PER_STORE, _DEFAULT_N_RESULTS, _DEFAULT_NAME_BUDGET, _DEFAULT_SATELLITE_BUDGET, _DEFAULT_SATELLITE_EDGES,
     _DEFAULT_SATELLITE_ORDER, _DEFAULT_SATELLITE_SHARE, _DEFAULT_SATELLITE_TOP, _DEFAULT_SATELLITES_PER_CORE,
     _DEFAULT_TIMEOUT_S, _DEFAULT_WEIGHT, FederationConfig, StoreConfig,
 )
@@ -90,6 +91,31 @@ FEDERATION_KNOBS: list[tuple[str, Any, str]] = [
      "How many episodes a fact may bring by its NAME: its project and key are asked of the stores that keep topics, "
      "the way a memory's tags already are, and what is tagged with them is appended, marked name-edge and saying "
      "which fact brought it. 0 brings none. Exact tags only, so it finds something only where topics name things."),
+    ("edge_rows", _DEFAULT_EDGE_ROWS,
+     "Which rows the topic edges radiate from. all: every row's tags are asked of the stores, as ever. subject: only "
+     "the rows that are on the subject, by agreement (its tags name one of the other store's first rows) or by "
+     "strength (it sits as near the question as its store's usual best). A store with no habit yet radiates as before."),
+    ("name_share", _DEFAULT_NAME_SHARE,
+     "A name on more than this share of the rows the Callosum has lately handed out is taken to be on everything "
+     "here (an install's own name, its person's) and the stores are not asked by it. 0.15 suits an install about many "
+     "things. A store about ONE thing wants it higher, or its own subject is silenced once it warms up. 1.0 is never."),
+    ("edge_order", _DEFAULT_EDGE_ORDER,
+     "How the stores are asked to rank what a tag (or name) lookup finds. count: most shared tags, then the nearest "
+     "to the question (shipped). rarity: the shared tags weighed by how rare each is in that store, times nearness. "
+     "A store from before the field sends its own order."),
+    ("edge_witness", _DEFAULT_EDGE_WITNESS,
+     "Hold a fact found on ONE word out of its key to a second witness, both ways round: the packet's tags go to the "
+     "fact store one set per memory, a lone word rides only if the fact is near the question, and a fact agrees with "
+     "the lead memories only on a name that names it. Off: every fact a lookup finds may ride, as shipped."),
+    ("witness_share", _DEFAULT_WITNESS_SHARE,
+     "With edge_witness (and edge_rows subject): how much of a chamber's or a key's own words it takes to name it. "
+     "0.5 is half. Lower lets one word of a three-word key stand; 1.0 wants them all."),
+    ("name_near", _DEFAULT_NAME_NEAR,
+     "How near the question a thing must sit, in spreads inside its store's usual best answer, for nearness to vouch "
+     "for it (a lone word under edge_witness, a row under edge_rows subject). 0 is as near as usual; negative is looser."),
+    ("name_strong", _DEFAULT_NAME_STRONG,
+     "How far inside its store's usual best answer a fact must sit, in spreads, to ask by its name with nothing "
+     "shared (name_budget). Lower lets more facts ask."),
     ("citation_edges_enabled", _DEFAULT_CITATION_EDGES,
      "A fact in the packet brings the facts it rests on (its Loci citations, the skyways), as they read now, "
      "marked citation-edge, after the satellites: the reason a fact holds, handed over with it."),

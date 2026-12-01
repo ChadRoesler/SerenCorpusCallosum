@@ -30,7 +30,10 @@ MAP_TIMEOUT_S = 30.0          # a map is one read of a whole store, not a search
 @router.get("/sky")
 async def sky(request: Request):
     tx = request.app.state.transport
-    out: dict = {"city": None, "nebula": None, "from": {}, "failed": {}}
+    # home_project rides with the maps: the one project the city draws in the
+    # warm hue (blank: none is set apart)
+    out: dict = {"city": None, "nebula": None, "from": {}, "failed": {},
+                 "home_project": getattr(request.app.state.config, "home_project", None) or None}
     picks: dict[str, object] = {}
     for s in request.app.state.config.federation.enabled_stores:
         half = _DRAWS.get(s.type)

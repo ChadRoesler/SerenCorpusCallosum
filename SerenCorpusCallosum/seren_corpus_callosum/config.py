@@ -30,6 +30,7 @@ from typing import Any, Optional
 
 from .fusion import _VALID_FUSION_MODES
 from .overlay import load_overlay, overlay_path_for
+from .learned import default_state_path
 
 # The shared server/tls config blocks - ONE definition for the whole family.
 # SCC is dataclass-based, so (unlike pydantic Loci) it adopts these DIRECTLY:
@@ -516,8 +517,13 @@ class CorpusCallosumConfig:
     config_path: Optional[str] = None
     # Where what the Callosum learns from its traffic (each store's habit, the
     # names tally) is kept across a restart, as one JSON file (learned.py).
-    # Blank, the default: nothing is written and every start is a cold start.
+    # load_config puts it beside the config file (learned-state.json) unless
+    # the yaml says otherwise; "" or off keeps nothing. None (a config built in
+    # code, or no config file): nothing is written, every start is cold.
     state_path: Optional[str] = None
+    # The sky viewer's home project: the one project drawn in the warm hue and
+    # stood next to the shared ones. Blank, the default: no project is set apart.
+    home_project: Optional[str] = None
 
 
 def _apply_env_overrides(cfg: "CorpusCallosumConfig") -> "CorpusCallosumConfig":
@@ -543,8 +549,25 @@ def _apply_env_overrides(cfg: "CorpusCallosumConfig") -> "CorpusCallosumConfig":
     if (v := os.getenv("SEREN_SCC_UPDATES_ENABLED")) is not None:
         cfg.updates.enabled = v.strip().lower() in ("1", "true", "yes", "on")
     if (v := os.getenv("SEREN_SCC_STATE_PATH")) is not None:
-        cfg.state_path = v.strip() or None
+        cfg.state_path = None if _says_off(v) else v.strip()
+    if (v := os.getenv("SEREN_SCC_HOME_PROJECT")) is not None:
+        cfg.home_project = v.strip() or None
     return cfg
+
+
+def _says_off(v: Any) -> bool:
+    """A state_path that keeps nothing: blank, or off (yaml reads a bare `off`
+    as false)."""
+    return v is None or v is False or str(v).strip().lower() in ("", "off", "none", "false", "no")
+
+
+def _state_path(data: dict, cfg_path: Path) -> Optional[str]:
+    """state_path from the yaml: a path; "" or off for nothing; not said at all,
+    beside the config file (as the runtime overlay is), when there is one."""
+    if "state_path" not in data:
+        return default_state_path(cfg_path)
+    v = data.get("state_path")
+    return None if _says_off(v) else str(v).strip()
 
 
 def load_config(path: Optional[str] = None) -> "CorpusCallosumConfig":
@@ -588,6 +611,7 @@ def load_config(path: Optional[str] = None) -> "CorpusCallosumConfig":
         federation=fed,
         runtime_stores_path=str(overlay_file),
         config_path=str(cfg_path),
-        state_path=(str(data.get("state_path")).strip() or None) if data.get("state_path") else None,
+        state_path=_state_path(data, cfg_path),
+        home_project=(str(data.get("home_project")).strip() or None) if data.get("home_project") else None,
     )
     return _apply_env_overrides(cfg)

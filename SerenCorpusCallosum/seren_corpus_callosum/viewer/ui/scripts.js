@@ -530,22 +530,25 @@ function skyWorld(data) {
     const world = new THREE.Group();
     Object.assign(SKY, { world, floors: [], meshes: [], byAddr: new Map(), ways: [], walkers: [], beacons: [],
                          stars: [], starById: new Map(), pickables: [], satMesh: null, beams: null, beamRiders: [] });
-    if (data.city) skyCity(data.city, world);
+    if (data.city) skyCity(data.city, world, data.home_project || "");
     if (data.nebula) skyNebula(data.nebula, world);
     SKY.scene.add(world);
 }
 
 // ---- the left brain: the city -------------------------------------------------
-function skyCity(city, world) {
+function skyCity(city, world, home) {
+    // home_project (from GET /sky): the one project set apart in the warm hue,
+    // next to the shared towers. Blank: none is.
+    const isHome = p => !!home && p === home;
     const order = [...city.towers].sort((a, b) => {
-        const rank = p => p.project === "*" ? 0 : p.project === "seren" ? 1 : p.project === "wren" ? 2 : 3;
+        const rank = p => p.project === "*" ? 0 : p.project === "seren" ? 1 : isHome(p.project) ? 2 : 3;
         return rank(a) - rank(b) || b.floors.length - a.floors.length || a.project.localeCompare(b.project);
     });
     const cells = skyCells(order.length);
     const wins = [0, 1, 2, 3, 4, 5].map(skyWindows);
     let maxH = 0, ext = 0, k = 0;
     order.forEach((tw, i) => {
-        const hue = tw.project === "*" ? 44 : tw.project === "wren" ? 345 : (190 + (k++) * 137.508) % 360;
+        const hue = tw.project === "*" ? 44 : isHome(tw.project) ? 345 : (190 + (k++) * 137.508) % 360;
         const [cx, cz] = cells[i].map(v => v * SKY_BLOCK);
         ext = Math.max(ext, Math.abs(cx), Math.abs(cz));
         tw.floors.forEach((f, lvl) => {

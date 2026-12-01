@@ -40,7 +40,7 @@ from .routes import configure as configure_routes
 from .routes import knobs as knobs_routes
 from .routes import sky as sky_routes
 from .health import HealthTracker
-from .learned import Keeper, SAVE_EVERY_S, store_urls
+from .learned import Keeper, SAVE_EVERY_S, ask_embedders, store_urls
 from seren_meninges import get_version
 from seren_meninges.updates import updates_payload
 from seren_meninges.auth import bearer_auth_middleware
@@ -87,19 +87,34 @@ def create_app(config: CorpusCallosumConfig | None = None, transport=None) -> Fa
                 print(f"[seren-corpus-callosum] skipped (unbindable): {federation.skipped}")
 
             # What the Callosum learned from its traffic before a restart (each
-            # store's habit, the names tally), when state_path asks for it kept.
+            # store's habit, the names tally), kept where state_path says.
             keeper = Keeper(cfg.state_path)
             app.state.learned = keeper
             if keeper.load_into(federation, store_urls(cfg)):
                 print(f"[seren-corpus-callosum] learned state loaded from {keeper.path}")
 
+            async def _check_embedders() -> None:
+                # a habit is in its store's embedder's units: a store that now
+                # names another embedder has its habit forgotten (learned.py)
+                answered = await ask_embedders(app.state.config.federation.enabled_stores, app.state.transport)
+                for name in keeper.check_embedders(app.state.federation, answered):
+                    print(f"[seren-corpus-callosum] {name} changed embedder: its habit is learned again")
+
             async def _keep_learning() -> None:
                 # the live federation is read each time: /configure and the store
-                # routes rebuild it, and hand the same habit and tally on
+                # routes rebuild it, and hand the same habit and tally on. The
+                # embedder check runs whether or not anything is kept: a store
+                # restarted with a new embedder while this one stays up is the
+                # common case. Asked once at start (a restored habit meets its
+                # store's embedder as soon as the store answers), then each tick.
+                with suppress(Exception):
+                    await _check_embedders()
                 while True:
                     await asyncio.sleep(SAVE_EVERY_S)
+                    with suppress(Exception):
+                        await _check_embedders()
                     keeper.save_if_changed(app.state.federation, store_urls(cfg))
-            saver = asyncio.create_task(_keep_learning()) if keeper.enabled else None
+            saver = asyncio.create_task(_keep_learning())
 
             # -- Optional MCP server --
             # Mounted ONLY if the [mcp] extra is installed AND the surface module

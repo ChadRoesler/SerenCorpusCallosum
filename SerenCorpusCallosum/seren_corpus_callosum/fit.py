@@ -37,9 +37,10 @@ replays are in Probe (TestDatasets/baselines/runs/tilt-vellmarch*.json).
 
 The habit is learned from the questions asked: until a store has been asked
 WARM questions it has none, and whatever reads it must then do nothing. It is
-kept across a restart only when `state_path` is set (learned.py); otherwise a
-start is a cold start. A store whose embedder changes should have its habit
-forgotten: with a snapshot kept, stop the service and delete it.
+kept across a restart in a snapshot beside the config (learned.py, on by
+default). A habit is in its store's embedder's units, so a store whose embedder
+changes has its habit forgotten (forget()) and learns a new one: learned.py
+asks each store which embedder it runs and compares.
 """
 from __future__ import annotations
 
@@ -78,6 +79,15 @@ class FitTracker:
         """Hand a store a habit it did not learn here (a replay, a test)."""
         for b in bests:
             self.note(store, b)
+
+    def forget(self, store: str) -> bool:
+        """Drop a store's habit so it learns a new one from the next WARM
+        questions (its embedder changed: every distance it gives moved).
+        True if there was one to drop."""
+        had = self._seen.pop(store, None) is not None
+        if had:
+            self.changes += 1
+        return had
 
     def closeness(self, store: str, distance: Optional[float]) -> Optional[float]:
         """How far inside the store's own usual a distance sits, in spreads.

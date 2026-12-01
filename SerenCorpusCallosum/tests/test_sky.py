@@ -86,3 +86,31 @@ def test_the_skys_library_is_served_and_the_sky_is_behind_the_token():
         assert c.get("/viewer/vendor/other.js", headers=h).status_code == 404
         assert c.get("/sky").status_code == 401
         assert 'data-tab="sky"' in c.get("/viewer").text
+
+
+def test_the_home_project_rides_with_the_sky_and_is_blank_by_default(tmp_path, monkeypatch):
+    # The city draws one project apart in the warm hue, beside the shared towers:
+    # whichever the install names, and none at all by default.
+    tx = MapTransport({"http://loci/city": CITY})
+    with TestClient(create_app(_cfg(STORES), transport=tx)) as c:
+        assert c.get("/sky").json()["home_project"] is None, "nobody's project is built in"
+    cfg = _cfg(STORES)
+    cfg.home_project = "alice"
+    with TestClient(create_app(cfg, transport=tx)) as c:
+        assert c.get("/sky").json()["home_project"] == "alice"
+    from seren_corpus_callosum.config import load_config
+    monkeypatch.delenv("SEREN_SCC_HOME_PROJECT", raising=False)
+    y = tmp_path / "scc.yaml"
+    y.write_text("home_project: alice\n", encoding="utf-8")
+    assert load_config(str(y)).home_project == "alice"
+    y.write_text("federation: {}\n", encoding="utf-8")
+    assert load_config(str(y)).home_project is None
+    monkeypatch.setenv("SEREN_SCC_HOME_PROJECT", "ada")
+    assert load_config(str(y)).home_project == "ada", "the env wins last"
+
+
+def test_the_viewer_reads_the_home_project_from_the_sky():
+    js = open(os.path.join(os.path.dirname(__file__), "..", "seren_corpus_callosum", "viewer", "ui", "scripts.js"),
+              encoding="utf-8").read()
+    assert 'skyCity(data.city, world, data.home_project || "")' in js
+    assert "isHome(p.project) ? 2" in js and "isHome(tw.project) ? 345" in js

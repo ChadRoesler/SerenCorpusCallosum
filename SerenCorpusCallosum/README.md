@@ -63,17 +63,24 @@ Stores come from two sources merged at startup:
 
 Base always wins a name collision, so the overlay can never quietly shadow something you hand-wrote. The overlay path defaults to a sibling of the config file; override with `SEREN_SCC_RUNTIME_STORES` env var.
 
-### Learned state across a restart (optional)
+### Learned state across a restart
 
-The Callosum learns two things from its own traffic: each store's habit (how close its best hit usually comes, which `habit_floor` and the "unusually close" ruler read) and the names tally (which names are on nearly everything, and so say nothing). Both start empty, and need about 20 questions per store and 200 rows before they do anything. By default they are lost on every restart.
+The Callosum learns two things from its own traffic: each store's habit (how close its best hit usually comes, which `habit_floor` and the "unusually close" ruler read) and the names tally (which names are on nearly everything, and so say nothing). Both start empty, and need about 20 questions per store and 200 rows before they do anything, so they are kept across a restart.
 
-To keep them, set `state_path` at the top level of the yaml (or `SEREN_SCC_STATE_PATH`):
+By default they are kept in `learned-state.json` beside the config file, the way the runtime overlay sits beside it. To put them elsewhere, or keep nothing, set `state_path` at the top level of the yaml (or `SEREN_SCC_STATE_PATH`, which wins):
 
 ```yaml
-state_path: /var/lib/seren/callosum-learned.json
+state_path: /var/lib/seren/callosum-learned.json   # somewhere else
+# state_path: off                                  # keep nothing ("" works too)
 ```
 
-The file is one small JSON snapshot, written atomically, at most every two minutes and only when something new was learned, and again on shutdown. It is read back at start; a missing, unreadable or older-shaped file is a cold start, never a crash. A store's habit comes back only if the store still has the same `url`. `GET /stores` reports it under `learned` (the path, whether it was loaded, when it was last saved). Blank, the default, writes nothing. If a store's embedder changes, stop the service and delete the file so its habit is relearned.
+With no config file (a config built in code, tests), nothing is kept.
+
+The file is one small JSON snapshot, written atomically, at most every two minutes and only when something new was learned, and again on shutdown. It is read back at start; a missing, unreadable or older-shaped file is a cold start, never a crash. A store's habit comes back only if the store still has the same `url`.
+
+**A habit follows its store's embedder.** Distances are in the units of the embedder that made them, so a habit learned under one embedder is wrong for another. Each store is asked which embedder it runs (`GET /` on the store: Memory's `embedding_model`, Loci's `embedder`) at start and every two minutes, whether or not anything is kept, and the name is saved with the habit. A store that names a different embedder than its habit was learned under has that habit forgotten and learned again from the next questions. A store that cannot be reached, or names no embedder, changes nothing.
+
+`GET /stores` reports all of it under `learned`: the path, whether it was loaded and when, when it was last saved, and per store its `embedder` and `habit_reset_at`.
 
 ### Edges system (optional)
 
@@ -118,6 +125,11 @@ satellite, placed by what it means. `GET /sky` (read-only) fetches the two maps
 through the stores this callosum already fans, with their own bearers: Loci's
 `GET /city` and Memory's `GET /long/map`, the first enabled store of each kind.
 A store that can't be reached leaves its half empty and `failed` says why.
+
+The city stands the shared towers first (`*`, then `seren`). One more project
+can be set apart beside them, in a warm hue of its own: name it with
+`home_project` at the top level of the yaml (or `SEREN_SCC_HOME_PROJECT`).
+Blank, the default, sets none apart. `GET /sky` carries it as `home_project`.
 
 The Sky also does what the callosum does. Ask a question and it runs the same
 `/search` as the Search tab: the facts that answer light up in the city, the

@@ -5,7 +5,8 @@ Each store's habit (fit.py) and the names tally (names.py) are learned from ever
 question. They used to start empty at every start, so after a deploy the set-aside
 sat idle until each store had answered WARM questions. Pinned here:
 
-- blank, the default: nothing is written, nothing is read, every start is cold
+- no state_path (a config built in code, or no config file): nothing is written or
+  read, every start is cold (the default beside a config file: test_learned_fingerprint.py)
 - a round trip: what was learned, saved, comes back into a new federation equal
 - a save is atomic and only happens when something was learned since the last
 - a missing, corrupt or other-shaped snapshot is a cold start, never a crash
@@ -71,7 +72,8 @@ def test_blank_is_the_default_and_writes_nothing(tmp_path, monkeypatch):
     assert not keeper.enabled and not keeper.save(_taught(), URLS) and not keeper.load_into(_fed(), URLS)
     with TestClient(create_app(config=_app_cfg(), transport=FakeTransport())) as c:
         assert c.get("/stores").json()["learned"] == {"path": None, "loaded_from_disk": False,
-                                                       "loaded_at": None, "saved_at": None, "error": None}
+                                                       "loaded_at": None, "saved_at": None, "error": None,
+                                                       "stores": {}}
     assert list(tmp_path.iterdir()) == [], "nothing written anywhere it was pointed"
 
 

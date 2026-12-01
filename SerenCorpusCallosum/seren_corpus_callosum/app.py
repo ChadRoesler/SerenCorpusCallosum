@@ -17,13 +17,15 @@ lifespan-into-app.state shape, same conditional-MCP-mount with HTTP-only
 fallback, same trusted-LAN bearer posture, same public-paths set. The tell of
 what THIS service is: there's no store of its own. It owns nothing and
 remembers nothing - it only fans, floors, and merges what the hemispheres
-hand back. Read-only by construction.
+hand back. Read-only by construction. (The one thing it may keep is what it
+learned about the stores' answers, if state_path asks: learned.py.)
 """
 from __future__ import annotations
 
+import asyncio
 import time
 import logging
-from contextlib import asynccontextmanager, AsyncExitStack
+from contextlib import asynccontextmanager, suppress, AsyncExitStack
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -38,6 +40,7 @@ from .routes import configure as configure_routes
 from .routes import knobs as knobs_routes
 from .routes import sky as sky_routes
 from .health import HealthTracker
+from .learned import Keeper, SAVE_EVERY_S, store_urls
 from seren_meninges import get_version
 from seren_meninges.updates import updates_payload
 from seren_meninges.auth import bearer_auth_middleware
@@ -83,6 +86,21 @@ def create_app(config: CorpusCallosumConfig | None = None, transport=None) -> Fa
             if federation.skipped:
                 print(f"[seren-corpus-callosum] skipped (unbindable): {federation.skipped}")
 
+            # What the Callosum learned from its traffic before a restart (each
+            # store's habit, the names tally), when state_path asks for it kept.
+            keeper = Keeper(cfg.state_path)
+            app.state.learned = keeper
+            if keeper.load_into(federation, store_urls(cfg)):
+                print(f"[seren-corpus-callosum] learned state loaded from {keeper.path}")
+
+            async def _keep_learning() -> None:
+                # the live federation is read each time: /configure and the store
+                # routes rebuild it, and hand the same habit and tally on
+                while True:
+                    await asyncio.sleep(SAVE_EVERY_S)
+                    keeper.save_if_changed(app.state.federation, store_urls(cfg))
+            saver = asyncio.create_task(_keep_learning()) if keeper.enabled else None
+
             # -- Optional MCP server --
             # Mounted ONLY if the [mcp] extra is installed AND the surface module
             # exists. Same shape as the family: a missing package (or not-yet-
@@ -109,7 +127,14 @@ def create_app(config: CorpusCallosumConfig | None = None, transport=None) -> Fa
                 await stack.enter_async_context(session_manager.run())
                 print("[seren-corpus-callosum] MCP session manager running")
 
-            yield
+            try:
+                yield
+            finally:
+                if saver is not None:
+                    saver.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await saver
+                keeper.save_if_changed(app.state.federation, store_urls(cfg))
 
         # -- Shutdown -- (stacks unwound: transport client closed, MCP stopped)
         print("[seren-corpus-callosum] shut down")

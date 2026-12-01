@@ -514,6 +514,10 @@ class CorpusCallosumConfig:
     # The yaml load_config read (or would have read): GET /knobs reads it
     # again to show what comes back after a restart beside what runs now.
     config_path: Optional[str] = None
+    # Where what the Callosum learns from its traffic (each store's habit, the
+    # names tally) is kept across a restart, as one JSON file (learned.py).
+    # Blank, the default: nothing is written and every start is a cold start.
+    state_path: Optional[str] = None
 
 
 def _apply_env_overrides(cfg: "CorpusCallosumConfig") -> "CorpusCallosumConfig":
@@ -538,6 +542,8 @@ def _apply_env_overrides(cfg: "CorpusCallosumConfig") -> "CorpusCallosumConfig":
     # that must not make outbound calls.
     if (v := os.getenv("SEREN_SCC_UPDATES_ENABLED")) is not None:
         cfg.updates.enabled = v.strip().lower() in ("1", "true", "yes", "on")
+    if (v := os.getenv("SEREN_SCC_STATE_PATH")) is not None:
+        cfg.state_path = v.strip() or None
     return cfg
 
 
@@ -582,5 +588,6 @@ def load_config(path: Optional[str] = None) -> "CorpusCallosumConfig":
         federation=fed,
         runtime_stores_path=str(overlay_file),
         config_path=str(cfg_path),
+        state_path=(str(data.get("state_path")).strip() or None) if data.get("state_path") else None,
     )
     return _apply_env_overrides(cfg)

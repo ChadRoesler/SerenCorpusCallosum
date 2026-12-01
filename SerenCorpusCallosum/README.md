@@ -63,6 +63,18 @@ Stores come from two sources merged at startup:
 
 Base always wins a name collision, so the overlay can never quietly shadow something you hand-wrote. The overlay path defaults to a sibling of the config file; override with `SEREN_SCC_RUNTIME_STORES` env var.
 
+### Learned state across a restart (optional)
+
+The Callosum learns two things from its own traffic: each store's habit (how close its best hit usually comes, which `habit_floor` and the "unusually close" ruler read) and the names tally (which names are on nearly everything, and so say nothing). Both start empty, and need about 20 questions per store and 200 rows before they do anything. By default they are lost on every restart.
+
+To keep them, set `state_path` at the top level of the yaml (or `SEREN_SCC_STATE_PATH`):
+
+```yaml
+state_path: /var/lib/seren/callosum-learned.json
+```
+
+The file is one small JSON snapshot, written atomically, at most every two minutes and only when something new was learned, and again on shutdown. It is read back at start; a missing, unreadable or older-shaped file is a cold start, never a crash. A store's habit comes back only if the store still has the same `url`. `GET /stores` reports it under `learned` (the path, whether it was loaded, when it was last saved). Blank, the default, writes nothing. If a store's embedder changes, stop the service and delete the file so its habit is relearned.
+
 ### Edges system (optional)
 
 When `edges_enabled: true`, the federation appends topic-association edges after fusion. For each hit in the fused list, the edges system looks up topically related entries from *other* stores and appends them as additional results (up to `edge_budget`). This surfaces cross-store connections - a Loci fact about a project's coding convention might pull in a Memory entry about a related discussion.

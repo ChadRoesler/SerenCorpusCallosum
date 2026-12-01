@@ -35,10 +35,11 @@ no score and changed none of seven real pages, because it almost never fired.
 The knob, its shares and the stretched fuse were removed the same day. The
 replays are in Probe (TestDatasets/baselines/runs/tilt-vellmarch*.json).
 
-The habit is learned from the questions asked since the service started and is
-not kept across a restart: until a store has been asked WARM questions it has
-none, and whatever reads it must then do nothing. A store whose embedder
-changes should have its habit forgotten; today only a restart does that.
+The habit is learned from the questions asked: until a store has been asked
+WARM questions it has none, and whatever reads it must then do nothing. It is
+kept across a restart only when `state_path` is set (learned.py); otherwise a
+start is a cold start. A store whose embedder changes should have its habit
+forgotten: with a snapshot kept, stop the service and delete it.
 """
 from __future__ import annotations
 
@@ -59,12 +60,19 @@ class FitTracker:
     def __init__(self, window: int = WINDOW, warm: int = WARM):
         self._window, self._warm = max(1, window), max(1, warm)
         self._seen: dict[str, deque[float]] = {}
+        self.changes = 0                    # bumped on every note: learned.py saves only when it moved
 
     def note(self, store: str, best: Optional[float]) -> None:
         """Remember one question's best-hit distance for a store."""
         if best is None or not math.isfinite(best):
             return
         self._seen.setdefault(store, deque(maxlen=self._window)).append(float(best))
+        self.changes += 1
+
+    def bests(self) -> dict[str, list[float]]:
+        """Each store's remembered best-hit distances, oldest first (learned.py
+        writes these; seed() reads them back)."""
+        return {store: list(seen) for store, seen in self._seen.items()}
 
     def seed(self, store: str, bests: Iterable[float]) -> None:
         """Hand a store a habit it did not learn here (a replay, a test)."""

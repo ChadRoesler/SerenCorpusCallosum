@@ -130,6 +130,7 @@ class NameTally:
         self._window, self._warm, self._share = max(1, window), max(1, warm), share
         self._rows: deque[frozenset[str]] = deque()
         self._count: Counter[str] = Counter()
+        self.changes = 0                    # bumped on every note: learned.py saves only when it moved
 
     def note(self, rows: Iterable[Iterable[str]]) -> None:
         """Remember the names of each row of a packet."""
@@ -137,9 +138,16 @@ class NameTally:
             names = frozenset(names)
             self._rows.append(names)
             self._count.update(names)
+            self.changes += 1
             if len(self._rows) > self._window:
                 old = self._rows.popleft()
                 self._count.subtract(old)
+
+    def rows(self) -> list[list[str]]:
+        """The rows it remembers, oldest first, each as sorted names. Kept whole
+        (not only the counts) because the window slides by dropping its oldest
+        row; learned.py writes these and note() reads them back."""
+        return [sorted(r) for r in self._rows]
 
     def common(self, name: str) -> bool:
         n = len(self._rows)

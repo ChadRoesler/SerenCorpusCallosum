@@ -36,6 +36,7 @@ from seren_meninges import store_token, delete_token
 from ..adapters import known_store_types
 from ..config import StoreConfig
 from ..federation import Federation
+from ..learned import Keeper
 from ..models.schemas import StoreCreate
 from ..overlay import add_to_overlay, remove_from_overlay
 
@@ -127,6 +128,9 @@ async def list_stores(request: Request) -> dict:
         "name_strong": cfg.federation.name_strong,
         "names": fed.names.usual(),           # which names are on nearly everything here (names.py)
         "fit": fed.fit.usual(),               # what each store's best hit usually looks like (fit.py)
+        # whether what was learned is kept across a restart, and how it stands (learned.py)
+        "learned": (request.app.state.learned.report() if getattr(request.app.state, "learned", None)
+                    else Keeper(None).report()),
         "citation_edges_enabled": cfg.federation.citation_edges_enabled,
         "citation_budget": cfg.federation.citation_budget,
         "citation_top": cfg.federation.citation_top,
@@ -177,7 +181,9 @@ async def add_store(request: Request, req: StoreCreate = Body(...)) -> dict:
 
         cfg.federation.stores.append(StoreConfig.from_dict({**store, "managed": True}))
         fed = Federation(cfg.federation, request.app.state.transport,
-                         health_tracker=getattr(request.app.state, "health", None))
+                         health_tracker=getattr(request.app.state, "health", None),
+                         # what has been learned stays: the habit and the tally go on
+                         fit=request.app.state.federation.fit, names=request.app.state.federation.names)
         request.app.state.federation = fed
 
     return {"ok": True, "added": name, "active": len(fed.store_names)}
@@ -205,7 +211,9 @@ async def remove_store(request: Request, name: str) -> dict:
 
         cfg.federation.stores = [s for s in cfg.federation.stores if s.name != name]
         fed = Federation(cfg.federation, request.app.state.transport,
-                         health_tracker=getattr(request.app.state, "health", None))
+                         health_tracker=getattr(request.app.state, "health", None),
+                         # what has been learned stays: the habit and the tally go on
+                         fit=request.app.state.federation.fit, names=request.app.state.federation.names)
         request.app.state.federation = fed
 
     return {"ok": True, "removed": name, "active": len(fed.store_names)}

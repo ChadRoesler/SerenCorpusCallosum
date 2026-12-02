@@ -33,7 +33,7 @@ from typing import Optional
 
 from .adapters import StoreAdapter, Transport, UnknownStoreType, build_adapter
 from .adapters import _loci_content as _cited_content   # a cited fact reads like any Loci hit: key = value because why
-from .config import FederationConfig
+from .config import FederationConfig, share_for_page
 from .fusion import (FusedHit, Hit, _trim_with_quota, apply_floor, fit_in_budget, pack_to_budget, packet_cost,
                      row_cost, rrf_fuse)
 from .fit import FitTracker, best_distance
@@ -890,7 +890,10 @@ class Federation:
                     self._pick_reasons(fused, cited) if cite_on else [])
 
         half = budget // 2
-        share = min(0.5, max(0.0, float(getattr(cfg, "satellite_share", 0.0) or 0.0)))
+        # the share this page gets: it grows with the page, none on a small one (config.share_for_page)
+        share = share_for_page(min(0.5, max(0.0, float(getattr(cfg, "satellite_share", 0.0) or 0.0))), budget,
+                               int(getattr(cfg, "satellite_share_from", 0) or 0),
+                               int(getattr(cfg, "satellite_share_full", 0) or 0))
         room_for_sats = sat_on and share > 0
         rows = fused
         satellites: list[Hit] = []

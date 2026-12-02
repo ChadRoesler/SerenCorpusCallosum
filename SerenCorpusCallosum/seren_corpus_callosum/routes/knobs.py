@@ -31,7 +31,8 @@ from ..config import (
     _DEFAULT_FLOOR, _DEFAULT_FUSION_MODE, _DEFAULT_HOP_BUDGET, _DEFAULT_HOP_TERMS, _DEFAULT_HOPS, _DEFAULT_K,
     _DEFAULT_EDGE_ROWS, _DEFAULT_NAME_SHARE, _DEFAULT_EDGE_ORDER, _DEFAULT_EDGE_WITNESS, _DEFAULT_WITNESS_SHARE,
     _DEFAULT_NAME_NEAR, _DEFAULT_NAME_STRONG, _DEFAULT_MIN_PER_STORE, _DEFAULT_N_RESULTS, _DEFAULT_NAME_BUDGET, _DEFAULT_SATELLITE_BUDGET, _DEFAULT_SATELLITE_EDGES,
-    _DEFAULT_SATELLITE_ORDER, _DEFAULT_SATELLITE_SHARE, _DEFAULT_SATELLITE_TOP, _DEFAULT_SATELLITES_PER_CORE,
+    _DEFAULT_SATELLITE_ORDER, _DEFAULT_SATELLITE_SHARE, _DEFAULT_SATELLITE_SHARE_FROM, _DEFAULT_SATELLITE_SHARE_FULL,
+    _DEFAULT_SATELLITE_TOP, _DEFAULT_SATELLITES_PER_CORE,
     _DEFAULT_TIMEOUT_S, _DEFAULT_WEIGHT, FederationConfig, StoreConfig,
 )
 from .stores import SUPPORTED_KNOBS
@@ -78,6 +79,13 @@ FEDERATION_KNOBS: list[tuple[str, Any, str]] = [
      "up exactly what the episodes cost, so a bigger page brings more of them, and an episode already shown on "
      "its core's row is not repeated. 0 keeps them to whatever the page has left, up to satellite_budget. "
      "Never more than half a page, reasons included."),
+    ("satellite_share_from", _DEFAULT_SATELLITE_SHARE_FROM,
+     "The share grows with the page. A page of this many tokens or fewer gets none of it and is packed as at "
+     "satellite_share 0: on a small page, room for episodes is room taken from rows it cannot spare. 0 draws no "
+     "such line."),
+    ("satellite_share_full", _DEFAULT_SATELLITE_SHARE_FULL,
+     "A page of this many tokens or more gets the whole satellite_share; between satellite_share_from and this, "
+     "the share grows in a straight line. 0 gives the whole share at every size."),
     ("satellite_top", _DEFAULT_SATELLITE_TOP,
      "Only the top this-many cores of the packet bring their episodes; a core further down is less likely to be "
      "what was asked about. 0 lets every core in the packet bring them."),

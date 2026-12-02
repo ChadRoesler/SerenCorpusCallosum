@@ -78,6 +78,8 @@ class ConfigureRequest(BaseModel):
     # take (0 = fit in what is left), the top-N cores that may bring them (0 =
     # all), how many Memory is asked for per core, and "recent" or "match".
     satellite_share: Optional[float] = None
+    satellite_share_from: Optional[int] = None    # pages of this many tokens or fewer get no share
+    satellite_share_full: Optional[int] = None    # pages of this many or more get all of it; a straight line between
     satellite_top: Optional[int] = None
     satellites_per_core: Optional[int] = None
     satellite_order: Optional[str] = None

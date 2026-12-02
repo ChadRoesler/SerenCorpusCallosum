@@ -88,7 +88,7 @@ def _store_row(s: StoreConfig, bound: set, skipped: dict) -> dict:
 SUPPORTED_KNOBS = [
     "k", "rrf_k", "fusion_mode", "min_per_store",
     "edges_enabled", "edge_budget", "satellite_edges_enabled", "satellite_budget",
-    "satellite_share", "satellite_top", "satellites_per_core", "satellite_order", "name_budget", "edge_rows", "name_share",
+    "satellite_share", "satellite_share_from", "satellite_share_full", "satellite_top", "satellites_per_core", "satellite_order", "name_budget", "edge_rows", "name_share",
     "edge_order", "edge_witness", "witness_share", "name_near", "name_strong",
     "citation_edges_enabled", "citation_budget", "citation_top",
     "n_results", "fetch_multiplier", "budget_tokens",
@@ -115,6 +115,8 @@ async def list_stores(request: Request) -> dict:
         "satellite_edges_enabled": cfg.federation.satellite_edges_enabled,
         "satellite_budget": cfg.federation.satellite_budget,
         "satellite_share": cfg.federation.satellite_share,
+        "satellite_share_from": cfg.federation.satellite_share_from,
+        "satellite_share_full": cfg.federation.satellite_share_full,
         "satellite_top": cfg.federation.satellite_top,
         "satellites_per_core": cfg.federation.satellites_per_core,
         "satellite_order": cfg.federation.satellite_order,

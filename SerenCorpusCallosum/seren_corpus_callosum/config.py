@@ -57,9 +57,16 @@ _DEFAULT_EDGES_ENABLED = True   # append topic-association edges to the packet a
 _DEFAULT_EDGE_BUDGET = 3        # max association edges appended (a small, bounded addendum on top of n_results)
 _DEFAULT_SATELLITE_EDGES = True  # a core hit brings its newest satellites and the core it superseded along
 _DEFAULT_SATELLITE_BUDGET = 3    # max satellite / superseded entries appended (round-robin across the packet's cores)
-_DEFAULT_SATELLITE_SHARE = 0.0   # the share of a PAGE satellites may take, room made for them; 0 = they fit in what the page has left (the behaviour before 24 Nov 2026)
-_DEFAULT_SATELLITE_TOP = 0       # only the top N cores of the packet bring satellites; 0 = every core may
-_DEFAULT_SATELLITES_PER_CORE = 3  # how many satellites Memory is asked to hand over per core
+# Satellite room on a page, as measured 1 Dec 2026 on two sets (533 questions) at
+# 250 / 500 / 1,000 / 4,000 tokens, answer on the page: the settings before this
+# (share 0: three for the whole packet) 382 / 426 / 452 / 472; these 382 / 430 /
+# 462 / 486. No page size and neither set scored under what it had before, and
+# a search cut at rows hands over the same packet on all 584 questions asked.
+_DEFAULT_SATELLITE_SHARE = 0.25  # the share of a PAGE satellites may take, room made for them; 0 = they fit in what the page has left (the default before 1 Dec 2026)
+_DEFAULT_SATELLITE_SHARE_FROM = 250   # pages of this many tokens or fewer get no share: they are packed as at share 0 (0 = no such line)
+_DEFAULT_SATELLITE_SHARE_FULL = 750   # pages of this many tokens or more get the whole share; between the two it grows in a straight line (0 = the whole share at every size)
+_DEFAULT_SATELLITE_TOP = 5       # only the top N cores of the packet bring satellites; 0 = every core may (which cost core and epithet questions)
+_DEFAULT_SATELLITES_PER_CORE = 5  # how many satellites Memory is asked to hand over per core (3 before 1 Dec 2026)
 _DEFAULT_SATELLITE_ORDER = "recent"  # which satellites: "recent" (newest) or "match" (the ones the question matched)
 _VALID_SATELLITE_ORDERS = ("recent", "match")
 _DEFAULT_NAME_BUDGET = 0         # episodes a fact may bring by its NAME (project, key) from the stores that keep topics. 0 = none
@@ -95,6 +102,26 @@ def _as_float(v: Any, default: float, lo: Optional[float] = None, hi: Optional[f
     if hi is not None:
         v = min(hi, v)
     return v
+
+
+def share_for_page(share: float, budget: int, start: int = 0, full: int = 0) -> float:
+    """The share of a page of `budget` tokens that satellites may take: none
+    at or under `start` tokens, the whole `share` at or over `full`, and a
+    straight line between the two. With neither set, the whole share at every
+    size. A `full` at or under `start` is a step at `start`.
+
+    Why it grows with the page (1 Dec 2026): room made for satellites is room
+    taken from the lowest rows, and a small page has none to spare. Measured
+    on two sets at four sizes, a quarter of the page cost answers at 250
+    tokens on both, split them at 500, and won on both from 1,000 up. Of the
+    lines tried through this code, 250 to 750 was the one that scored under
+    the old settings nowhere (250 to 1,000 gave a 500-token page too little:
+    a twelfth, where an eighth is what pays)."""
+    if share <= 0 or budget <= max(0, start):
+        return 0.0
+    if full <= start or budget >= full:
+        return share
+    return share * (budget - start) / (full - start)
 
 
 def clamp_satellite_share(v: Any) -> float:
@@ -226,6 +253,13 @@ class FederationConfig:
     #                       exactly what they cost; the count does not apply.
     #                       0 keeps the old behaviour. Capped at one half, and
     #                       satellites and reasons together never pass half a page.
+    #   satellite_share_from / satellite_share_full
+    #                       the share grows with the page (share_for_page):
+    #                       none at or under _from tokens, where a page behaves
+    #                       as it does at share 0; all of it at or over _full;
+    #                       a straight line between. 0 and 0: all of it at
+    #                       every size. The share only acts on a page: a search
+    #                       cut at rows brings satellite_budget satellites.
     #   satellite_top       only the top N cores of the packet bring satellites
     #                       (a top-X, as citation_top). 0 = every core.
     #   satellites_per_core how many Memory is asked for per core (it sent 3).
@@ -235,6 +269,8 @@ class FederationConfig:
     # On a page with a share, an episode already riding ON its core's row (the
     # one it matched through) is not repeated as an edge.
     satellite_share: float = _DEFAULT_SATELLITE_SHARE
+    satellite_share_from: int = _DEFAULT_SATELLITE_SHARE_FROM
+    satellite_share_full: int = _DEFAULT_SATELLITE_SHARE_FULL
     satellite_top: int = _DEFAULT_SATELLITE_TOP
     satellites_per_core: int = _DEFAULT_SATELLITES_PER_CORE
     satellite_order: str = _DEFAULT_SATELLITE_ORDER
@@ -418,6 +454,8 @@ class FederationConfig:
             satellite_edges_enabled=bool(d.get("satellite_edges_enabled", _DEFAULT_SATELLITE_EDGES)),
             satellite_budget=int(d.get("satellite_budget", _DEFAULT_SATELLITE_BUDGET)),
             satellite_share=clamp_satellite_share(d.get("satellite_share", _DEFAULT_SATELLITE_SHARE)),
+            satellite_share_from=max(0, int(d.get("satellite_share_from", _DEFAULT_SATELLITE_SHARE_FROM) or 0)),
+            satellite_share_full=max(0, int(d.get("satellite_share_full", _DEFAULT_SATELLITE_SHARE_FULL) or 0)),
             satellite_top=max(0, int(d.get("satellite_top", _DEFAULT_SATELLITE_TOP))),
             satellites_per_core=max(0, int(d.get("satellites_per_core", _DEFAULT_SATELLITES_PER_CORE))),
             satellite_order=order,

@@ -68,6 +68,10 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
     if params.satellite_share is not None:
         from ..config import clamp_satellite_share
         cfg.satellite_share = clamp_satellite_share(params.satellite_share)
+    if params.satellite_share_from is not None:
+        cfg.satellite_share_from = max(0, params.satellite_share_from)
+    if params.satellite_share_full is not None:
+        cfg.satellite_share_full = max(0, params.satellite_share_full)
     if params.satellite_top is not None:
         cfg.satellite_top = max(0, params.satellite_top)
     if params.satellites_per_core is not None:
@@ -173,7 +177,7 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
         changed["satellite_edges_enabled"] = cfg.satellite_edges_enabled
     if params.satellite_budget is not None:
         changed["satellite_budget"] = cfg.satellite_budget
-    for knob in ("satellite_share", "satellite_top", "satellites_per_core", "satellite_order", "name_budget", "edge_rows", "name_share",
+    for knob in ("satellite_share", "satellite_share_from", "satellite_share_full", "satellite_top", "satellites_per_core", "satellite_order", "name_budget", "edge_rows", "name_share",
                  "edge_order", "edge_witness", "witness_share", "name_near", "name_strong"):
         if getattr(params, knob) is not None:
             changed[knob] = getattr(cfg, knob)

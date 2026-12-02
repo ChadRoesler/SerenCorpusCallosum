@@ -71,13 +71,21 @@ class Canned:
         return copy.deepcopy(self.mem if url.startswith("http://mem") else self.loci)
 
 
+# These tests are about what each knob DOES, on toy pages far smaller than any
+# real one. So the knobs start at rest (no share, no line across page sizes,
+# every core, three per core, which is what Memory sends unasked) and each test
+# moves the one it is about. What ships has tests of its own (test_satellite_ramp).
+AT_REST = {"satellite_share": 0.0, "satellite_share_from": 0, "satellite_share_full": 0,
+           "satellite_top": 0, "satellites_per_core": 3}
+
+
 def _fed(mem: dict, loci: dict | None = None, mem_options: dict | None = None, **ov) -> tuple[Federation, Canned]:
     t = Canned(mem, loci)
     stores = [StoreConfig(name="mem", type="seren_memory", url="http://mem", options=mem_options or {})]
     if loci is not None:
         stores.append(StoreConfig(name="loci", type="seren_loci", url="http://loci"))
     cfg = FederationConfig(stores=stores, k=60, n_results=10, fetch_multiplier=2, edges_enabled=False,
-                           citation_budget=ov.pop("citation_budget", 3), citation_top=0, **ov)
+                           citation_budget=ov.pop("citation_budget", 3), citation_top=0, **{**AT_REST, **ov})
     return Federation(cfg, t), t
 
 
@@ -101,9 +109,9 @@ ROW = row_cost(Hit(store="mem", id="x", content="core number 00 of the chronicle
 EIGHT = ROW * 8                                    # a page eight of these rows fill exactly
 
 
-# ── said nothing, nothing changed ────────────────────────────────────────────
+# ── at rest, nothing changed ─────────────────────────────────────────────────
 
-def test_said_nothing_memory_is_asked_what_it_always_was():
+def test_at_rest_memory_is_asked_what_it_always_was():
     fed, t = _fed(_cores())
     asyncio.run(fed.search("q"))
     asked = t.calls[0][1]

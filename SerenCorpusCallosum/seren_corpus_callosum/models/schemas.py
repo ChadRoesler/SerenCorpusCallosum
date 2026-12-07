@@ -91,6 +91,8 @@ class ConfigureRequest(BaseModel):
     witness_share: Optional[float] = None     # how much of a chamber's or key's own words names it (0..1)
     name_near: Optional[float] = None         # spreads inside a store's usual at which nearness vouches
     name_strong: Optional[float] = None       # spreads inside its store's usual at which a fact asks by name unshared
+    edge_said: Optional[bool] = None          # topic and name edges follow only a name the question said
+    edge_words: Optional[float] = None        # share of the question's words a row must hold to ride as one (0..1)
     citation_edges_enabled: Optional[bool] = None
     citation_budget: Optional[int] = None
     citation_top: Optional[int] = None

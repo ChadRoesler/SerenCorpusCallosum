@@ -89,7 +89,7 @@ SUPPORTED_KNOBS = [
     "k", "rrf_k", "fusion_mode", "min_per_store",
     "edges_enabled", "edge_budget", "satellite_edges_enabled", "satellite_budget",
     "satellite_share", "satellite_share_from", "satellite_share_full", "satellite_top", "satellites_per_core", "satellite_order", "name_budget", "edge_rows", "name_share",
-    "edge_order", "edge_witness", "witness_share", "name_near", "name_strong",
+    "edge_order", "edge_witness", "witness_share", "name_near", "name_strong", "edge_said", "edge_words",
     "citation_edges_enabled", "citation_budget", "citation_top",
     "n_results", "fetch_multiplier", "budget_tokens",
     "per_store_timeout_s", "loci_weight", "loci_floor",
@@ -128,6 +128,8 @@ async def list_stores(request: Request) -> dict:
         "witness_share": cfg.federation.witness_share,
         "name_near": cfg.federation.name_near,
         "name_strong": cfg.federation.name_strong,
+        "edge_said": cfg.federation.edge_said,
+        "edge_words": cfg.federation.edge_words,
         "names": fed.names.usual(),           # which names are on nearly everything here (names.py)
         "fit": fed.fit.usual(),               # what each store's best hit usually looks like (fit.py)
         # whether what was learned is kept across a restart, and how it stands (learned.py)

@@ -38,7 +38,7 @@ from .fusion import (FusedHit, Hit, _trim_with_quota, apply_floor, fit_in_budget
                      row_cost, rrf_fuse)
 from .fit import FitTracker, best_distance
 from .health import HealthTracker
-from .names import NameTally, name_tokens, row_names, shared_names
+from .names import NameTally, name_tokens, question_words, row_names, said, shared_names, words_held
 
 # A search packed to a token budget needs enough candidates to fill the page,
 # whatever n_results says: a Loci one-liner is twenty-odd tokens, so this is
@@ -353,11 +353,28 @@ class Federation:
         Each edge says how it is vouched (witness).
         ALL OF THAT IS THE edge_witness KNOB, off as shipped (29 Nov 2026):
         with it off a fact agrees on any name it shares, as in 5.8.0, and what
-        it brings rides unexamined."""
+        it brings rides unexamined.
+
+        THE QUESTION'S NAMES (edge_said, edge_words; 6 Dec 2026). Everything
+        above decides whether a FACT is on the subject. None of it asks whether
+        the name the fact then follows is one the QUESTION said, and on a real
+        memory that is where the strangers came in: a question about a game
+        board found a fact keyed wrens-eyes, the key gave up 'eyes', and 'eyes'
+        found a note about a song. Two hops from the question, and each hop
+        drifts. Measured on 204 questions asked of a copy of a real house (64
+        of them judged row by row): 91 in 100 topic and name edges were
+        strangers; how strong the tie was did not tell the useful ones apart;
+        whether the tag was a word of the question did (28 of the 32 useful
+        edges, 299 of the 856 strangers). So, with edge_said, a fact offers
+        only the names the question says (names.said: its words, or a plural,
+        never a spelling slip) and a fact with none to offer asks nothing; and
+        with edge_words, what comes back rides only if its text holds that
+        share of the question's words (_holds). Both off as shipped."""
         capable = [b for b in self._stores if hasattr(b.adapter, "search_by_topic")]
         facts = [f for f in fused if f.rrf_score != 0.0 and (f.hit.metadata or {}).get("key") is not None][:_NAME_FACTS]
         if not capable or not facts:
             return fused
+        asked = question_words(query) if (self._config.edge_said or self._config.edge_words > 0) else set()
         asks: list[tuple[str, str, list[str]]] = []     # (fact id, its own store, the names it asks)
         vouching: list[Optional[tuple[str, str]]] = []  # per ask: None when the fact is strong, else (project, key)
         for f in facts:
@@ -375,6 +392,10 @@ class Federation:
             p_words = name_tokens(project)
             offers = [project] if p_words and not all(self._names.common(t) for t in p_words) else []
             offers += [key] + sorted(words - {project, key})
+            if self._config.edge_said:
+                offers = [o for o in offers if said(o, asked)]   # only a name the question said
+                if not offers:
+                    continue
             asks.append((f.hit.id, f.hit.store, offers))
             vouching.append(None if strong else (project, key))
         # A fact asks the OTHER stores by its name, never its own: since Loci
@@ -392,6 +413,8 @@ class Federation:
         queues: list[list[Hit]] = [[] for _ in asks]
         for (i, _b), (_store, hits) in zip(calls, results):
             for h in hits:
+                if not self._holds(h, asked):
+                    continue
                 marks = {"source": "name-edge", "edge_of": asks[i][0]}
                 if self._config.edge_witness:
                     witness = "strong" if vouching[i] is None else self._episode_witness(h, *vouching[i])
@@ -1018,6 +1041,20 @@ class Federation:
             return "pair"
         return None
 
+    def _holds(self, hit: Hit, asked: set[str]) -> bool:
+        """Whether an association edge holds enough of the question's words to
+        ride: edge_words is the share it needs. At 0, or for a question with no
+        words to hold it to, every edge rides. One that rides under the rule
+        says its share (words_held)."""
+        need = self._config.edge_words
+        if need <= 0 or not asked:
+            return True
+        share = words_held(hit.content, asked)
+        if share < need:
+            return False
+        hit.metadata = {**(hit.metadata or {}), "words_held": round(share, 2)}
+        return True
+
     def _vouched(self, hit: Hit) -> bool:
         """Whether an edge a store sent by name may ride. Everything may,
         except a fact answering to one word out of its key with nothing else
@@ -1114,13 +1151,27 @@ class Federation:
           a store that names witnesses is asked for more than will ride, so
           a fact that is turned away does not leave its seat empty. A store
           nothing can be turned away from is asked for the budget and no
-          more, as it always was."""
+          more, as it always was.
+
+        THE QUESTION'S NAMES (edge_said, edge_words; 6 Dec 2026; the reasons
+        are in _append_name_edges). The tags asked here are borrowed from the
+        rows the search returned, and a borrowed tag the question never said
+        leads off the subject. With edge_said only the tags the question says
+        are asked, and with none of those nobody is asked. With edge_words a
+        row that comes back rides only if it holds that share of the
+        question's words, and every store is asked for spares so a row turned
+        away does not leave its seat empty."""
         common = lambda t: bool(name_tokens(t)) and all(self._names.common(w) for w in name_tokens(t))   # noqa: E731
         speaking = self._radiating(fused)
         topics = [t for t in _collect_topics(speaking) if not common(t)]
+        asked = question_words(query) if (self._config.edge_said or self._config.edge_words > 0) else set()
+        if self._config.edge_said:
+            topics = [t for t in topics if said(t, asked)]       # only a tag the question said
         if not topics:
             return fused
         sets = [kept for kept in ([t for t in tags if not common(t)] for tags in _collect_topic_sets(speaking)) if kept]
+        if self._config.edge_said:
+            sets = [kept for kept in ([t for t in tags if said(t, asked)] for tags in sets) if kept]
         capable = [b for b in self._stores
                    if hasattr(b.adapter, "search_by_topic")]
         if not capable:
@@ -1128,12 +1179,13 @@ class Federation:
         count = self._config.edge_budget
         exclude = [f.hit.id for f in fused]
         witness = self._config.edge_witness
-        spare = lambda b: (max(count * 3, 6) if witness and getattr(b.adapter, "takes_topic_sets", False)   # noqa: E731
+        held = self._config.edge_words > 0
+        spare = lambda b: (max(count * 3, 6) if held or (witness and getattr(b.adapter, "takes_topic_sets", False))   # noqa: E731
                            else count)
         results = await asyncio.gather(
             *(self._safe_topic_search(b, topics, spare(b), exclude, query, sets) for b in capable)
         )
-        queues = [[h for h in hits if not witness or self._vouched(h)] for _name, hits in results]
+        queues = [[h for h in hits if (not witness or self._vouched(h)) and self._holds(h, asked)] for _name, hits in results]
         edges: list[Hit] = []
         while len(edges) < count and any(queues):
             for q in queues:

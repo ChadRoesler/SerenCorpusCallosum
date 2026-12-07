@@ -100,6 +100,10 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
         cfg.name_near = float(params.name_near)
     if params.name_strong is not None:
         cfg.name_strong = float(params.name_strong)
+    if params.edge_said is not None:
+        cfg.edge_said = bool(params.edge_said)
+    if params.edge_words is not None:
+        cfg.edge_words = max(0.0, min(1.0, float(params.edge_words)))
     if params.edge_rows is not None:
         from ..config import _VALID_EDGE_ROWS
         if params.edge_rows not in _VALID_EDGE_ROWS:
@@ -178,7 +182,7 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
     if params.satellite_budget is not None:
         changed["satellite_budget"] = cfg.satellite_budget
     for knob in ("satellite_share", "satellite_share_from", "satellite_share_full", "satellite_top", "satellites_per_core", "satellite_order", "name_budget", "edge_rows", "name_share",
-                 "edge_order", "edge_witness", "witness_share", "name_near", "name_strong"):
+                 "edge_order", "edge_witness", "witness_share", "name_near", "name_strong", "edge_said", "edge_words"):
         if getattr(params, knob) is not None:
             changed[knob] = getattr(cfg, knob)
     if params.citation_edges_enabled is not None:

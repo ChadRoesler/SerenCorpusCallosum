@@ -30,7 +30,7 @@ from ..config import (
     _DEFAULT_EDGE_BUDGET, _DEFAULT_EDGES_ENABLED, _DEFAULT_FETCH_MULTIPLIER,
     _DEFAULT_FLOOR, _DEFAULT_FUSION_MODE, _DEFAULT_HOP_BUDGET, _DEFAULT_HOP_TERMS, _DEFAULT_HOPS, _DEFAULT_K,
     _DEFAULT_EDGE_ROWS, _DEFAULT_NAME_SHARE, _DEFAULT_EDGE_ORDER, _DEFAULT_EDGE_WITNESS, _DEFAULT_WITNESS_SHARE,
-    _DEFAULT_NAME_NEAR, _DEFAULT_NAME_STRONG, _DEFAULT_MIN_PER_STORE, _DEFAULT_N_RESULTS, _DEFAULT_NAME_BUDGET, _DEFAULT_SATELLITE_BUDGET, _DEFAULT_SATELLITE_EDGES,
+    _DEFAULT_NAME_NEAR, _DEFAULT_NAME_STRONG, _DEFAULT_EDGE_SAID, _DEFAULT_EDGE_WORDS, _DEFAULT_MIN_PER_STORE, _DEFAULT_N_RESULTS, _DEFAULT_NAME_BUDGET, _DEFAULT_SATELLITE_BUDGET, _DEFAULT_SATELLITE_EDGES,
     _DEFAULT_SATELLITE_ORDER, _DEFAULT_SATELLITE_SHARE, _DEFAULT_SATELLITE_SHARE_FROM, _DEFAULT_SATELLITE_SHARE_FULL,
     _DEFAULT_SATELLITE_TOP, _DEFAULT_SATELLITES_PER_CORE,
     _DEFAULT_TIMEOUT_S, _DEFAULT_WEIGHT, FederationConfig, StoreConfig,
@@ -124,6 +124,13 @@ FEDERATION_KNOBS: list[tuple[str, Any, str]] = [
     ("name_strong", _DEFAULT_NAME_STRONG,
      "How far inside its store's usual best answer a fact must sit, in spreads, to ask by its name with nothing "
      "shared (name_budget). Lower lets more facts ask."),
+    ("edge_said", _DEFAULT_EDGE_SAID,
+     "Topic and name edges follow only a tag or a name the question itself says (its words or a plural, never a "
+     "spelling slip). A tag borrowed from a returned row, or a word out of a fact's key, that the question never said "
+     "is not asked. Off: every tag on the packet's rows is asked, as shipped."),
+    ("edge_words", _DEFAULT_EDGE_WORDS,
+     "The share of the question's words (0 to 1) a row must hold to ride as a topic or name edge. 0.25 is a quarter. "
+     "0: any tagged row rides, as shipped."),
     ("citation_edges_enabled", _DEFAULT_CITATION_EDGES,
      "A fact in the packet brings the facts it rests on (its Loci citations, the skyways), as they read now, "
      "marked citation-edge, after the satellites: the reason a fact holds, handed over with it."),

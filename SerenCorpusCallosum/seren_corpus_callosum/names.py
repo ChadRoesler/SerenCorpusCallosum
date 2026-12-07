@@ -59,6 +59,44 @@ def name_tokens(text) -> set[str]:
     return {w for w in _WORD.findall(str(text or "").lower()) if len(w) >= MIN_LEN and w not in _GLUE}
 
 
+# What a question is padded with and nobody looks anything up by. English and
+# few, like the glue above. A question in another language keeps every word,
+# which only makes the share below a little harder to reach.
+_FILLER = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "did", "do", "does", "for", "from", "had", "has", "have",
+    "how", "i", "in", "is", "it", "its", "me", "my", "of", "on", "or", "our", "should", "that", "the", "their", "there",
+    "this", "to", "was", "we", "were", "what", "when", "where", "which", "who", "why", "will", "with", "would", "you",
+    "your"})
+
+
+def question_words(text) -> set[str]:
+    """The words of a question a row can be held to: lowercased, three letters
+    or more, without the filler. A question that is all filler keeps every word."""
+    raw = _WORD.findall(str(text or "").lower())
+    return {w for w in raw if len(w) >= MIN_LEN and w not in _FILLER and w not in _GLUE} or set(raw)
+
+
+def said(name, words: Iterable[str]) -> bool:
+    """Whether a question says a name: one of the name's words is one of the
+    question's, exactly or as its plural. Never a spelling slip, which is what
+    same_name forgives: 'stores' is one slip from 'stories', and a question
+    about backups is not a question about a tale."""
+    words = set(words)
+    for t in name_tokens(name):
+        if t in words or (len(t) >= 4 and (t + "s" in words or (t.endswith("s") and t[:-1] in words))):
+            return True
+    return False
+
+
+def words_held(text, words: Iterable[str]) -> float:
+    """The share of a question's words that a row's text holds, 0 to 1. A
+    question with no words holds nothing against anybody: 1."""
+    words = set(words)
+    if not words:
+        return 1.0
+    return len(words & set(_WORD.findall(str(text or "").lower()))) / len(words)
+
+
 def row_names(hit) -> set[str]:
     """The names a row answers to: its topic tags and, for a fact, its project
     and key. A project of '*' (true everywhere) is no name."""

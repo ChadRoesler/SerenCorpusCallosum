@@ -76,6 +76,8 @@ _VALID_EDGE_ORDERS = ("count", "rarity")
 _DEFAULT_EDGE_WITNESS = False    # hold a fact (or an episode) found on ONE word of a key to a second witness
 _DEFAULT_WITNESS_SHARE = 0.5     # how much of a chamber's or key's own words it takes to name it
 _DEFAULT_NAME_NEAR = 0.0         # spreads inside a store's usual best at which nearness vouches (fit.py)
+_DEFAULT_EDGE_SAID = False       # topic and name edges follow only a name the question said
+_DEFAULT_EDGE_WORDS = 0.0        # and ride only if the row holds this share of the question's words (0: any)
 _DEFAULT_NAME_STRONG = 1.0       # spreads inside its store's usual at which a fact may ask by name with nothing shared
 _DEFAULT_EDGE_ROWS = "all"       # which rows the topic edges radiate from: "all", or "subject" (only rows on the subject)
 _VALID_EDGE_ROWS = ("all", "subject")
@@ -348,6 +350,19 @@ class FederationConfig:
     witness_share: float = _DEFAULT_WITNESS_SHARE
     name_near: float = _DEFAULT_NAME_NEAR
     name_strong: float = _DEFAULT_NAME_STRONG
+    # THE QUESTION'S NAMES (6 Dec 2026; federation._append_name_edges has the
+    # measurement). A topic edge follows tags borrowed from the rows the search
+    # returned, a name edge follows the words of a fact's key: two hops from
+    # the question, and on a real memory nine in ten of those edges were
+    # strangers. Both knobs hold an edge to the question itself, in names, so
+    # they mean the same whatever embedder a store runs.
+    #   edge_said    true: only a tag or a name the question says is followed
+    #                (its words or a plural, never a spelling slip). A question
+    #                that says none of them gets no such edges.
+    #   edge_words   the share of the question's words (0..1) a row must hold
+    #                to ride as a topic or name edge. 0: any row rides.
+    edge_said: bool = _DEFAULT_EDGE_SAID
+    edge_words: float = _DEFAULT_EDGE_WORDS
     # FACT -> FACT edges (24 Nov 2026), the satellites' twin on the rigid side.
     # A Loci fact can rest on others (a citation: "this holds because that
     # does"). With this on, the fan asks Loci for each hit's citations inline
@@ -467,6 +482,8 @@ class FederationConfig:
             witness_share=_as_float(d.get("witness_share"), _DEFAULT_WITNESS_SHARE, 0.0, 1.0),
             name_near=_as_float(d.get("name_near"), _DEFAULT_NAME_NEAR),
             name_strong=_as_float(d.get("name_strong"), _DEFAULT_NAME_STRONG),
+            edge_said=bool(d.get("edge_said", _DEFAULT_EDGE_SAID)),
+            edge_words=_as_float(d.get("edge_words"), _DEFAULT_EDGE_WORDS, 0.0, 1.0),
             citation_edges_enabled=bool(d.get("citation_edges_enabled", _DEFAULT_CITATION_EDGES)),
             citation_budget=max(0, int(d.get("citation_budget", _DEFAULT_CITATION_BUDGET))),
             citation_top=max(0, int(d.get("citation_top", _DEFAULT_CITATION_TOP))),

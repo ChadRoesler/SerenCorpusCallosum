@@ -181,6 +181,13 @@ class NameTally:
                 old = self._rows.popleft()
                 self._count.subtract(old)
 
+    def forget(self) -> None:
+        """Drop every row it remembers, so a tally learned somewhere else can be
+        taken in its place (routes/learned.py)."""
+        self._rows.clear()
+        self._count.clear()
+        self.changes += 1
+
     def rows(self) -> list[list[str]]:
         """The rows it remembers, oldest first, each as sorted names. Kept whole
         (not only the counts) because the window slides by dropping its oldest

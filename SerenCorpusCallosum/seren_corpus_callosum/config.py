@@ -78,6 +78,8 @@ _DEFAULT_WITNESS_SHARE = 0.5     # how much of a chamber's or key's own words it
 _DEFAULT_NAME_NEAR = 0.0         # spreads inside a store's usual best at which nearness vouches (fit.py)
 _DEFAULT_EDGE_SAID = False       # topic and name edges follow only a name the question said
 _DEFAULT_EDGE_WORDS = 0.0        # and ride only if the row holds this share of the question's words (0: any)
+_DEFAULT_EDGE_WORDS_OTHER = False   # count that share over the words that are not the name the row was found by
+_DEFAULT_LEARNS = True           # the habit and the names tally learn from the questions asked; false freezes them
 _DEFAULT_NAME_STRONG = 1.0       # spreads inside its store's usual at which a fact may ask by name with nothing shared
 _DEFAULT_EDGE_ROWS = "all"       # which rows the topic edges radiate from: "all", or "subject" (only rows on the subject)
 _VALID_EDGE_ROWS = ("all", "subject")
@@ -361,8 +363,24 @@ class FederationConfig:
     #                that says none of them gets no such edges.
     #   edge_words   the share of the question's words (0..1) a row must hold
     #                to ride as a topic or name edge. 0: any row rides.
+    #   edge_words_other  true: the share is counted over the question's OTHER
+    #                words, leaving out the tag or name the row was found by, so
+    #                a project's name said in a short question is not the whole
+    #                share by itself. A question that says only the name still
+    #                gets its rows.
     edge_said: bool = _DEFAULT_EDGE_SAID
     edge_words: float = _DEFAULT_EDGE_WORDS
+    edge_words_other: bool = _DEFAULT_EDGE_WORDS_OTHER
+    # LEARNS (8 Dec 2026). Each store's habit and the names tally are learned from
+    # every question asked (fit.py, names.py), which is right for a house and wrong
+    # for a measurement: a run of two hundred questions nearly refills the habit's
+    # window, so the last question of a run is judged by a different habit than the
+    # first, and the second setting in a sweep by a habit the first one shaped.
+    # false freezes both where they stand: nothing is learned and nothing forgotten.
+    # With a habit handed over from the house under test (POST /learned) that is a
+    # bake: learned once, where the real questions are asked, and the same for
+    # every question of every run.
+    learns: bool = _DEFAULT_LEARNS
     # FACT -> FACT edges (24 Nov 2026), the satellites' twin on the rigid side.
     # A Loci fact can rest on others (a citation: "this holds because that
     # does"). With this on, the fan asks Loci for each hit's citations inline
@@ -484,6 +502,8 @@ class FederationConfig:
             name_strong=_as_float(d.get("name_strong"), _DEFAULT_NAME_STRONG),
             edge_said=bool(d.get("edge_said", _DEFAULT_EDGE_SAID)),
             edge_words=_as_float(d.get("edge_words"), _DEFAULT_EDGE_WORDS, 0.0, 1.0),
+            edge_words_other=bool(d.get("edge_words_other", _DEFAULT_EDGE_WORDS_OTHER)),
+            learns=bool(d.get("learns", _DEFAULT_LEARNS)),
             citation_edges_enabled=bool(d.get("citation_edges_enabled", _DEFAULT_CITATION_EDGES)),
             citation_budget=max(0, int(d.get("citation_budget", _DEFAULT_CITATION_BUDGET))),
             citation_top=max(0, int(d.get("citation_top", _DEFAULT_CITATION_TOP))),

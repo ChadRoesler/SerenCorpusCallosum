@@ -104,6 +104,10 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
         cfg.edge_said = bool(params.edge_said)
     if params.edge_words is not None:
         cfg.edge_words = max(0.0, min(1.0, float(params.edge_words)))
+    if params.edge_words_other is not None:
+        cfg.edge_words_other = bool(params.edge_words_other)
+    if params.learns is not None:
+        cfg.learns = bool(params.learns)
     if params.edge_rows is not None:
         from ..config import _VALID_EDGE_ROWS
         if params.edge_rows not in _VALID_EDGE_ROWS:
@@ -119,9 +123,12 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
         cfg.n_results = params.n_results
     if params.fetch_multiplier is not None:
         cfg.fetch_multiplier = params.fetch_multiplier
-    if params.budget_tokens is not None:
-        # 0 clears the default page; searches go back to the n_results packet.
-        cfg.budget_tokens = params.budget_tokens if params.budget_tokens > 0 else None
+    if params.budget_tokens is not None or "budget_tokens" in params.model_fields_set:
+        # 0 clears the default page; searches go back to the n_results packet. So
+        # does a null that was SENT (8 Dec 2026): GET /stores reports no page as
+        # null, a caller putting things back sends that back, and it used to read
+        # as "not sent" and leave the page on.
+        cfg.budget_tokens = params.budget_tokens if (params.budget_tokens or 0) > 0 else None
     if params.per_store_timeout_s is not None:
         cfg.per_store_timeout_s = params.per_store_timeout_s
         # The fan's wait_for reads the config live; the httpx client does not.
@@ -182,7 +189,7 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
     if params.satellite_budget is not None:
         changed["satellite_budget"] = cfg.satellite_budget
     for knob in ("satellite_share", "satellite_share_from", "satellite_share_full", "satellite_top", "satellites_per_core", "satellite_order", "name_budget", "edge_rows", "name_share",
-                 "edge_order", "edge_witness", "witness_share", "name_near", "name_strong", "edge_said", "edge_words"):
+                 "edge_order", "edge_witness", "witness_share", "name_near", "name_strong", "edge_said", "edge_words", "edge_words_other", "learns"):
         if getattr(params, knob) is not None:
             changed[knob] = getattr(cfg, knob)
     if params.citation_edges_enabled is not None:
@@ -195,7 +202,7 @@ async def configure(request: Request, params: ConfigureRequest = Body(...)) -> d
         changed["n_results"] = cfg.n_results
     if params.fetch_multiplier is not None:
         changed["fetch_multiplier"] = cfg.fetch_multiplier
-    if params.budget_tokens is not None:
+    if params.budget_tokens is not None or "budget_tokens" in params.model_fields_set:
         changed["budget_tokens"] = cfg.budget_tokens
     if params.per_store_timeout_s is not None:
         changed["per_store_timeout_s"] = cfg.per_store_timeout_s

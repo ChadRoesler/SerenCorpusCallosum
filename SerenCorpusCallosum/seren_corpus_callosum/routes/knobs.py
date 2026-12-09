@@ -30,7 +30,7 @@ from ..config import (
     _DEFAULT_EDGE_BUDGET, _DEFAULT_EDGES_ENABLED, _DEFAULT_FETCH_MULTIPLIER,
     _DEFAULT_FLOOR, _DEFAULT_FUSION_MODE, _DEFAULT_HOP_BUDGET, _DEFAULT_HOP_TERMS, _DEFAULT_HOPS, _DEFAULT_K,
     _DEFAULT_EDGE_ROWS, _DEFAULT_NAME_SHARE, _DEFAULT_EDGE_ORDER, _DEFAULT_EDGE_WITNESS, _DEFAULT_WITNESS_SHARE,
-    _DEFAULT_NAME_NEAR, _DEFAULT_NAME_STRONG, _DEFAULT_EDGE_SAID, _DEFAULT_EDGE_WORDS, _DEFAULT_MIN_PER_STORE, _DEFAULT_N_RESULTS, _DEFAULT_NAME_BUDGET, _DEFAULT_SATELLITE_BUDGET, _DEFAULT_SATELLITE_EDGES,
+    _DEFAULT_NAME_NEAR, _DEFAULT_NAME_STRONG, _DEFAULT_EDGE_SAID, _DEFAULT_EDGE_WORDS, _DEFAULT_EDGE_WORDS_OTHER, _DEFAULT_LEARNS, _DEFAULT_MIN_PER_STORE, _DEFAULT_N_RESULTS, _DEFAULT_NAME_BUDGET, _DEFAULT_SATELLITE_BUDGET, _DEFAULT_SATELLITE_EDGES,
     _DEFAULT_SATELLITE_ORDER, _DEFAULT_SATELLITE_SHARE, _DEFAULT_SATELLITE_SHARE_FROM, _DEFAULT_SATELLITE_SHARE_FULL,
     _DEFAULT_SATELLITE_TOP, _DEFAULT_SATELLITES_PER_CORE,
     _DEFAULT_TIMEOUT_S, _DEFAULT_WEIGHT, FederationConfig, StoreConfig,
@@ -131,6 +131,13 @@ FEDERATION_KNOBS: list[tuple[str, Any, str]] = [
     ("edge_words", _DEFAULT_EDGE_WORDS,
      "The share of the question's words (0 to 1) a row must hold to ride as a topic or name edge. 0.25 is a quarter. "
      "0: any tagged row rides, as shipped."),
+    ("edge_words_other", _DEFAULT_EDGE_WORDS_OTHER,
+     "Count edge_words over the question's OTHER words: the tag or name a row was found by is left out, so a project's "
+     "name said in a short question is not the whole share by itself. Off: every word of the question counts."),
+    ("learns", _DEFAULT_LEARNS,
+     "Whether each store's habit and the names tally learn from the questions asked. On for a house. Off freezes both "
+     "where they stand, so every question of a run, and every setting of a sweep, is judged by the same habit: the one "
+     "handed over with POST /learned, when the Callosum under test is a copy."),
     ("citation_edges_enabled", _DEFAULT_CITATION_EDGES,
      "A fact in the packet brings the facts it rests on (its Loci citations, the skyways), as they read now, "
      "marked citation-edge, after the satellites: the reason a fact holds, handed over with it."),

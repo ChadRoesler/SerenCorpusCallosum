@@ -93,6 +93,8 @@ class ConfigureRequest(BaseModel):
     name_strong: Optional[float] = None       # spreads inside its store's usual at which a fact asks by name unshared
     edge_said: Optional[bool] = None          # topic and name edges follow only a name the question said
     edge_words: Optional[float] = None        # share of the question's words a row must hold to ride as one (0..1)
+    edge_words_other: Optional[bool] = None   # count that share without the name the row was found by
+    learns: Optional[bool] = None             # false: the habit and the names tally stay as they are
     citation_edges_enabled: Optional[bool] = None
     citation_budget: Optional[int] = None
     citation_top: Optional[int] = None

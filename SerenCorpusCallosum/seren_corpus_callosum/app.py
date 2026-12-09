@@ -39,6 +39,7 @@ from .routes import health as health_routes
 from .routes import configure as configure_routes
 from .routes import knobs as knobs_routes
 from .routes import sky as sky_routes
+from .routes import learned as learned_routes
 from .health import HealthTracker
 from .learned import Keeper, SAVE_EVERY_S, ask_embedders, store_urls
 from seren_meninges import get_version
@@ -260,5 +261,6 @@ def create_app(config: CorpusCallosumConfig | None = None, transport=None) -> Fa
     app.include_router(configure_routes.router)
     app.include_router(knobs_routes.router)
     app.include_router(sky_routes.router)
+    app.include_router(learned_routes.router)
 
     return app

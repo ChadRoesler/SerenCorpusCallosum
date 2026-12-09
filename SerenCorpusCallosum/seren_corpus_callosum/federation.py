@@ -289,7 +289,8 @@ class Federation:
                 both = shared_names(names, others)
                 if both:
                     f.hit.metadata = {**(f.hit.metadata or {}), "shares": both}
-        self._names.note(row_names(f.hit) for f in fused)
+        if self._config.learns:
+            self._names.note(row_names(f.hit) for f in fused)
 
     async def _append_name_edges(self, fused: list[FusedHit], budget: Optional[int] = None,
                                  query: Optional[str] = None) -> list[FusedHit]:
@@ -542,7 +543,7 @@ class Federation:
         # Rows a store was told to set aside (options.habit_floor) are read off
         # BEFORE the habit learns from this question; hops never set aside.
         late = self._set_aside(ranked_lists) if first else {}
-        if first:
+        if first and self._config.learns:
             self._note_habit(ranked_lists)
 
         cap = n if budget is None else n_results     # a page replaces the DEFAULT row cap; a caller's explicit n still caps
@@ -1049,6 +1050,22 @@ class Federation:
         need = self._config.edge_words
         if need <= 0 or not asked:
             return True
+        if self._config.edge_words_other:
+            # THE NAME DOES NOT COUNT TWICE (8 Dec 2026). A question that says a
+            # project's name lets in every row tagged with it (edge_said), and on
+            # a short question that one word is already the share: "Symposium
+            # attachments files panel" asked for a quarter and any row tagged
+            # symposium held it. So the words of the name the row was found by
+            # are left out, and it must hold the share of what is left. A
+            # question that says nothing but the name has nothing left to hold a
+            # row to, and the name stands.
+            own: set[str] = set()
+            for t in (hit.metadata or {}).get("matched_topics") or []:
+                own |= name_tokens(t)
+            own |= {w + "s" for w in own} | {w[:-1] for w in own if w.endswith("s")}
+            asked = asked - own
+            if not asked:
+                return True
         share = words_held(hit.content, asked)
         if share < need:
             return False

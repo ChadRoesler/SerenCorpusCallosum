@@ -166,3 +166,40 @@ def test_the_knobs_are_live_and_on_the_board(tmp_path):
         assert r.status_code == 200 and r.json()["changed"] == want
         assert {k: c.get("/stores").json()[k] for k in want} == want
         assert c.post("/configure", json={"edge_words": 3}).json()["changed"] == {"edge_words": 1.0}
+
+
+# -- the name does not count twice (edge_words_other, 8 Dec 2026) -----------------------------
+# A question that says a project's name lets in every row tagged with it, and on a short
+# question that one word is already the share. With edge_words_other the words of the name a
+# row was found by are left out, and it must hold the share of what is left.
+
+def test_the_name_a_row_was_found_by_is_not_part_of_the_share():
+    plain = _edges(_fed(Canned(), edge_words=0.25))
+    assert [e.id for e in plain] == ["e0", "n0", "e1"], "the gate holds 'garden' and nothing else of the question: a quarter"
+    t = Canned()
+    edges = _edges(_fed(t, edge_words=0.25, edge_words_other=True))
+    assert [e.id for e in edges] == ["e1", "n0"], \
+        "found by 'garden', the gate holds none of tomatoes, need, sun; found by 'tomatoes', the pot holds none of garden, need, sun"
+    assert [e.metadata["words_held"] for e in edges] == [1.0, 1.0], "the share it says is of the other words"
+
+
+def test_a_question_that_says_only_the_name_still_gets_its_rows():
+    edges = _edges(_fed(Canned(), edge_words=0.25, edge_words_other=True), "garden")
+    assert [e.id for e in edges if e.store == "mem"] == ["e0", "e1"], \
+        "nothing is left to hold a row to, so the name stands (the third seat went to a fact)"
+    assert all("words_held" not in e.metadata for e in edges if e.store == "mem"), "and nothing was measured, so nothing is said"
+    assert [e.id for e in edges if e.store == "loci"] == ["n0"], "a fact found by 'tomatoes' is still held to 'garden'"
+
+
+def test_the_other_words_knob_is_read_set_live_and_on_the_board(tmp_path):
+    from fastapi.testclient import TestClient
+    from seren_corpus_callosum.app import create_app
+    from seren_corpus_callosum.config import load_config
+    assert FederationConfig().edge_words_other is False and FederationConfig.from_dict({"edge_words_other": True}).edge_words_other is True
+    app = create_app(load_config(str(tmp_path / "nope.yaml")))
+    with TestClient(app) as c:
+        board = {r["key"]: r for r in c.get("/knobs").json()["federation"]}
+        assert board["edge_words_other"]["default"] is False and board["edge_words_other"]["what"]
+        assert c.get("/stores").json()["edge_words_other"] is False
+        assert c.post("/configure", json={"edge_words_other": True}).json()["changed"] == {"edge_words_other": True}
+        assert c.get("/stores").json()["edge_words_other"] is True

@@ -54,6 +54,44 @@ federation:
                                   # metadata.edge_of = the core). The counts stay on the core hit either way
                                   # (metadata.surroundings). No extra round-trip: Memory sends them inline.
   satellite_budget: 3             # max such edges, shared round-robin across the packet's cores. 0 disables.
+  # satellites_per_core: 5        # how many episodes Memory is asked to hand over for each core
+  # satellite_top: 5              # only the top this-many cores bring their episodes; 0 = every core
+  # satellite_order: recent       # recent = a core's newest episodes first; match = the ones that matched the
+                                  # question, nearest first, then the newest
+
+  # --- a page instead of a row count ---
+  # budget_tokens: null           # set, every search is packed to about this many tokens instead of cut at
+                                  # n_results rows. A caller's own budget_tokens always wins.
+  # satellite_share: 0.25         # on a page, the fraction a core's episodes may take (never more than half)
+  # satellite_share_from: 250     # a page this small or smaller gets none of that share
+  # satellite_share_full: 750     # a page this big or bigger gets all of it; in between it grows in a line
+
+  # --- fact -> fact edges: a fact brings the facts it rests on (its Loci citations) ---
+  # citation_edges_enabled: true
+  # citation_budget: 3            # max cited facts appended, shared round-robin across the packet's facts
+  # citation_top: 5               # only the top this-many facts bring their reasons; 0 = every fact
+
+  # --- which edges may ride (all off or neutral as shipped) ---
+  # edge_said: false              # true: topic and name edges follow only a tag or name the QUESTION says
+  # edge_words: 0.0               # the share of the question's words a row must hold to ride as an edge (0.25 = a quarter)
+  # edge_words_other: false       # count edge_words over the question's other words, leaving out the name a row was found by
+  # edge_rows: all                # all = every row's tags are asked; subject = only rows that are on the subject
+  # edge_order: count             # how a tag lookup is ranked: count (most shared tags) or rarity (rare tags weigh more)
+  # edge_witness: false           # hold a fact found on ONE word of its key to a second witness
+  # witness_share: 0.5            # with edge_witness: how much of a key's own words it takes to name it
+  # name_budget: 0                # how many episodes a fact may bring by its NAME (its project and key); 0 = none
+  # name_share: 0.15              # a name on more than this share of recent rows is on everything, and is not asked
+  # name_near: 0.0                # how near the question a row must sit, in spreads, for nearness to vouch for it
+  # name_strong: 1.0              # how far inside its store's usual best a fact must sit to ask by its name alone
+
+  # --- a second retrieval round (off as shipped: hops 1 is one pass) ---
+  # hops: 1                       # 2 lifts bridge terms from round one and fans again; costs a second fan
+  # hop_terms: 4                  # how many bridge terms are lifted
+  # hop_budget: 5                 # how many hop hits may be appended, after the packet and the edges
+
+  # --- what it learns from its own traffic ---
+  # learns: true                  # each store's habit and the names tally learn from the questions asked.
+                                  # false holds both where they stand (for a Callosum under test)
 
   # The stores to fan across. Adding one is just an entry here - no code.
   # type is the adapter key: "seren_loci" (left brain) | "seren_memory" (right brain).
@@ -67,6 +105,8 @@ federation:
       # options: {}         # adapter-specific extras (e.g. a loci project scope; on a seren_memory store,
                             #   with_surroundings: false spares Memory its long-tier read when the
                             #   satellite edges are off)
+      #   habit_floor: 1.0  # under options: rows more than this many spreads past this store's usual best
+                            #   hit are set aside, and ride only if the packet has room. 0 = none set aside.
       # The bearer THIS callosum presents to the store when it fans. A store
       # installed with --gen-token answers 401 to everything without one, and
       # the search then reads as "loci knows nothing". Same three pointers as
@@ -90,6 +130,15 @@ federation:
 
 # Note: stores you add from the web UI don't land here - they go to a sibling
 # runtime-stores.json (machine-managed) so this hand-authored file stays pristine.
+# (runtime_stores_path in the loaded config; SEREN_SCC_RUNTIME_STORES moves it. config_path is
+# likewise the loader's: the yaml it read.)
+
+# Where each store's habit and the names tally are kept across a restart. Default: learned-state.json
+# beside this file. off (or "") keeps nothing. SEREN_SCC_STATE_PATH wins.
+# state_path: /var/lib/seren/callosum-learned.json
+
+# The Sky viewer's home project: the one drawn in the warm hue. Blank = none is set apart.
+# home_project: ""
 
 # ── Update checking ───────────────────────────────────────────────────
 #

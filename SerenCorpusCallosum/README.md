@@ -192,7 +192,7 @@ Everything this service takes and answers, in one place. `tests/test_readme_name
 These are the keys of the `federation:` block, and what `POST /configure` takes at runtime under the same names. `GET /knobs` serves this list from the running service, with what each is set to now and what the yaml would bring back after a restart. There are 35.
 
 | knob | default | what it does |
-|---|---|---|
+| --- | --- | --- |
 | `n_results` | `10` | How many merged hits a search returns when the caller does not say. |
 | `budget_tokens` | none | The token knob. Set, every search that brings no budget of its own is packed to about this many tokens (the ranked hits and their addenda, filled until the page is full) instead of cut at n_results rows. Empty keeps the row count. A caller's own budget_tokens always wins. |
 | `fetch_multiplier` | `2` | Each store is asked for n_results times this, so the merge has candidates to choose from. |
@@ -234,7 +234,7 @@ These are the keys of the `federation:` block, and what `POST /configure` takes 
 One entry under `federation.stores`. `POST /configure` can change `weight`, `floor` and `habit_floor` on a store by name.
 
 | field | default | what it does |
-|---|---|---|
+| --- | --- | --- |
 | `name` | required | The store's label in every hit's provenance, and the tie-break order. Unique. |
 | `type` | required | Which adapter speaks to it: `seren_memory` or `seren_loci`. |
 | `url` | required | The base URL of the store's HTTP API. |
@@ -250,7 +250,7 @@ One entry under `federation.stores`. `POST /configure` can change `weight`, `flo
 ### The rest of the file
 
 | field | default | what it does |
-|---|---|---|
+| --- | --- | --- |
 | `server.host` | `127.0.0.1` | The address it listens on. Beyond loopback it needs a bearer, or `allow_open_lan`. |
 | `server.port` | `7423` | The port. |
 | `server.bearer_token_env` | empty | The NAME of an env var holding the token callers must present. Empty across all three pointers means no auth. |
@@ -270,7 +270,7 @@ Two more are filled in by the loader and are not yaml keys: `runtime_stores_path
 ### Every route
 
 | route | what it does |
-|---|---|
+| --- | --- |
 | `GET /` | What this is, its version, the stores it fans, and whether a newer release exists. |
 | `GET /health` | Liveness. |
 | `GET /health/stores` | The running tally per store: latency, success rate, last error. It survives `POST /configure` and store changes. |

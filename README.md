@@ -12,7 +12,7 @@ Every store in this family can change its embedder independently - both SerenMem
 
 So the callosum never reads magnitudes. It reads only each store's **rank ordering** - position 1, 2, 3 within its own results - and merges with Reciprocal Rank Fusion:
 
-```
+``` text
 score(hit) = weight_of_store / (k + rank_in_store)      # k = 60
 ```
 
@@ -366,7 +366,7 @@ Two more are filled in by the loader and are not yaml keys: `runtime_stores_path
 ## Tests
 
 | Test file | What it covers |
-|-----------|----------------|
+| --- | --- |
 | `tests/test_app.py` | 5 tests - HTTP search route, health/root, bearer auth, unknown-store survival, config loading from defaults/env |
 | `tests/test_federation.py` | 9 tests - fan across stores, dead/slow store graceful degradation, per-store floor, weight-based ranking, unknown-store skip, empty config, a store's bearer spelled the family way |
 | `tests/test_fusion.py` | 28 tests - RRF fusion, embedder-agnostic ranking, percentile/rrf_pct modes, authority margin, exact-key promotion, per-store quota/min_per_store |

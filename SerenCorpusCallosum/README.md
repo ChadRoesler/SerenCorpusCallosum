@@ -12,7 +12,7 @@ Every store in this family can change its embedder independently - both SerenMem
 
 So the callosum never reads magnitudes. It reads only each store's **rank ordering** - position 1, 2, 3 within its own results - and merges with Reciprocal Rank Fusion:
 
-```
+``` text
 score(hit) = weight_of_store / (k + rank_in_store)      # k = 60
 ```
 
@@ -39,7 +39,6 @@ The `Federation` class owns the fan-out. On a search request it:
 6. **Truncates** - returns the top `n_results`; or, with `budget_tokens` (the request's, else `federation.budget_tokens`), **packs a page**: every row that fits in that many estimated tokens, in fused order, `min_per_store` seating each store on the page, an oversize row skipped rather than ending the page, and the edges and hop hits below packed into what is left. The response reports `budget_tokens` and the packet's estimated `tokens`.
 
 A slow or down store degrades the result but never takes the call down with it - and the response says so: `stores_searched` is the stores that answered (an empty answer counts), `failed` names each store that was fanned and did not answer with why (timeout, refused, an HTTP error), and `skipped` is a store that was never bound (a config error). A timeout and "knows nothing" are different facts.
-
 7. **Satellite edges** - a SerenMemory core hit carries `metadata.surroundings` (satellite count, what it superseded); its newest satellites and the superseded core are appended after the packet as marked edges (`source: satellite-edge` / `supersedes-edge`, `edge_of` = the core, score 0.0), budget `satellite_budget` shared round-robin across the packet's cores, before the topic edges. On a page (a search with `budget_tokens`) they are given room instead of a count: up to `satellite_share` of the page (a quarter), which grows with the page, none at or under `satellite_share_from` tokens (250) and all of it from `satellite_share_full` (750), for the top `satellite_top` cores (5), `satellites_per_core` each (5), `satellite_order` `recent` or `match`. Measured at four page sizes on two sets: no size scored under the old count, and on a 1,000-token page the questions answered by an episode went from 0.62 to 0.81 on one set and from 0.50 to 0.83 on the other. The over-fetch each store is asked for is clamped to what its contract accepts (Memory: 50).
 8. **The episode is the row** (Memory store option `episode_rows`, 30 Oct 2026). When Memory lifted a core in on the strength of an episode (`matched_via`), the row the reader gets is the episode's text, the 40 tokens that matched, and the core by id (`metadata.row: episode`, `core_id`, `core_tokens`; the hit's id stays the core's, so `get_memory` and the graders still find it). The core's 200-token retelling is asked for, not read first: on a persona store a 1,000-token page held four or five fat cores with the matching episode buried in metadata, 8 of 33 hard misses on one real store's set. Off by default until Probe's harness has scored it beside the old shape; `options: {episode_rows: true}` on the Memory store turns it on, and `row_cost` then counts the episode alone.
 
@@ -48,7 +47,7 @@ A slow or down store degrades the result but never takes the call down with it -
 Each store type has a corresponding adapter class. Adapters translate the store's native response shape into a uniform `StoreHit`:
 
 | Adapter | Store type | What it does |
-|---------|-----------|-------------|
+| --- | --- | --- |
 | `SerenMemoryAdapter` | `seren_memory` | Calls `POST /search` on the memory service, maps `content`/`score`/`metadata` into hits |
 | `SerenLociAdapter` | `seren_loci` | Calls `POST /search` on the loci service, maps `content`/`score`/`metadata` from the fact's `value` and `why` |
 
@@ -288,7 +287,7 @@ Two more are filled in by the loader and are not yaml keys: `runtime_stores_path
 ## Tests
 
 | Test file | What it covers |
-|-----------|----------------|
+| --- | --- |
 | `tests/test_app.py` | 5 tests - HTTP search route, health/root, bearer auth, unknown-store survival, config loading from defaults/env |
 | `tests/test_federation.py` | 9 tests - fan across stores, dead/slow store graceful degradation, per-store floor, weight-based ranking, unknown-store skip, empty config |
 | `tests/test_fusion.py` | 28 tests - RRF fusion, embedder-agnostic ranking, percentile/rrf_pct modes, per-store quota/min_per_store |
@@ -311,7 +310,7 @@ pytest tests/
 ## The family
 
 | Service | Role | Port |
-|---------|------|------|
+| --- | --- | --- |
 | [SerenMemory](https://github.com/ChadRoesler/SerenMemory) | right brain - episodic, consolidated memory | 7420 |
 | [SerenMargin](https://github.com/ChadRoesler/SerenMargin) | private notes-to-self (opt-in) | 7421 |
 | [SerenLoci](https://github.com/ChadRoesler/SerenLoci) | left brain - keyed, deterministic facts | 7422 |

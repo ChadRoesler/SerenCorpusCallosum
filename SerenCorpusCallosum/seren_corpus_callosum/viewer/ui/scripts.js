@@ -831,8 +831,12 @@ function skyNebula(neb, world) {
     // sized by the city, so the two halves are seen together and the sky
     // grows as the city does (24 Oct 2026: "memory stars should be closer
     // and more in scale with the city")
-    const spread = Math.max(SKY.extent * 1.15, 140) / 400;
-    SKY.starK = Math.min(1.2, Math.max(0.35, spread / 1.2));
+    const fit = Math.max(SKY.extent * 1.15, 140) / 400;
+    SKY.starK = Math.min(1.2, Math.max(0.35, fit / 1.2));
+    // and room to walk, as on Memory's Stars (18 Dec 2026: "clustered a bit
+    // too compactly"): past 500 stars the cloud grows with the cube root of the
+    // count, the stars keep their size, and the hues are read from Memory's places
+    const spread = fit * Math.cbrt(Math.max(1, neb.nodes.length / 500));
     const ys = neb.nodes.map(n => n.pos[1]);
     const lo = ys.length ? Math.min(...ys) : 0;
     SKY.skyY = SKY.height + 50 - lo * spread * NEB_SQUASH;
@@ -850,7 +854,7 @@ function skyNebula(neb, world) {
     for (const n of neb.nodes) {
         const p = place(n.pos);
         const col = n.was_core ? new THREE.Color(0x8a93a6) : n.verbatim ? new THREE.Color(0xfff3c4)
-            : new THREE.Color().setHSL(n.hue / 360, n.kind === "core" ? 0.88 : 0.7, n.kind === "core" ? 0.64 : 0.76);
+            : new THREE.Color().setHSL(n.hue / 360, n.kind === "core" ? 0.88 : 0.8, n.kind === "core" ? 0.64 : 0.66);
         const star = { ...n, kind: n.kind === "core" ? "core" : "satellite", x: p.x, y: p.y, z: p.z, col };
         if (n.kind === "core") {
             // a ball you can see the round of, and a halo that gives it its push
@@ -879,8 +883,19 @@ function skyNebula(neb, world) {
     if (dust.length) {
         // one instanced mesh for every satellite: small balls, each in its
         // core's hue, each breathing on its own clock (skyTick)
-        const mesh = new THREE.InstancedMesh(SKY.ballGeo, new THREE.MeshStandardMaterial({ color: 0xffffff,
-            emissive: 0x2a2d40, roughness: 0.45, transparent: true }), dust.length);
+        // each glows faintly in its own colour (18 Dec 2026: "sats look super
+        // muted so they all look the same-ish color"): three.js tints only the
+        // lit colour by an instance's colour, never the glow, so one shared
+        // slate glow made every satellite in shadow the same grey-blue. The
+        // glow is tinted by it here too.
+        const satMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff,
+            emissiveIntensity: 0.32, roughness: 0.45, transparent: true });
+        satMat.onBeforeCompile = (sh) => {
+            sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>",
+                // r159's fragment knows instance colour only as USE_COLOR
+                "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n\ttotalEmissiveRadiance *= vColor.rgb;\n#endif");
+        };
+        const mesh = new THREE.InstancedMesh(SKY.ballGeo, satMat, dust.length);
         const c = new THREE.Color();
         dust.forEach((d, i) => {
             mesh.setColorAt(i, c.setRGB(dustCol[i * 3], dustCol[i * 3 + 1], dustCol[i * 3 + 2]));

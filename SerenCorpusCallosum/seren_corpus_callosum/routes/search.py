@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Body, Request
 
-from ..models.schemas import FailedStore, FusedHitOut, SearchRequest, SearchResponse, SkippedStore
+from ..models.schemas import FailedStore, FusedHitOut, SearchRequest, SearchResponse, SkippedStore, Suggestion
+from ..suggest import suggest
 
 router = APIRouter(tags=["search"])
 
@@ -45,4 +46,6 @@ async def search(request: Request, req: SearchRequest = Body(...)) -> SearchResp
         stores_searched=report.answered,
         failed=[FailedStore(name=n, reason=r) for n, r in report.failed],
         skipped=[SkippedStore(name=n, reason=r) for n, r in report.skipped],
+        suggest=[Suggestion(**x) for x in suggest(req.query, [h.model_dump() for h in hits], report.failed,
+                                                  getattr(fed, "store_kinds", {}))],
     )

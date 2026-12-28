@@ -67,6 +67,12 @@ class SccToolImpl:
         carries `surroundings` (satellite count, what it superseded); its
         newest satellites ride after the packet as `satellite-edge` hits.
 
+        `suggest` is where to look next: a short list of {tool, args, why},
+        each built only from something this call saw (a store that did not
+        answer, a fact marked to recheck, a core at odds with a fact, more
+        episodes behind a core than came along, a question that was a fact's
+        own name). Usually empty. It is a hint: take it or leave it.
+
         `n_results` caps the rows (the callosum's default when left out).
         `budget_tokens` makes the packet a PAGE instead: packed to that many
         estimated tokens of text, the edges packed into what is left of it.
@@ -76,9 +82,8 @@ class SccToolImpl:
         report = await self.federation.search_report(query, n_results=n_results,
                                                      budget_tokens=budget_tokens)
         fused = report.hits
-        return {
-            "query": query,
-            "hits": [
+        from ..suggest import suggest
+        rows = [
                 {
                     "store": f.hit.store,
                     "id": f.hit.id,
@@ -91,12 +96,16 @@ class SccToolImpl:
                     "metadata": f.hit.metadata,
                 }
                 for f in fused
-            ],
+            ]
+        return {
+            "query": query,
+            "hits": rows,
             "budget_tokens": report.budget_tokens,
             "tokens": report.tokens,
             "stores_searched": report.answered,
             "failed": [{"name": n, "reason": r} for n, r in report.failed],
             "skipped": [{"name": n, "reason": r} for n, r in report.skipped],
+            "suggest": suggest(query, rows, report.failed, getattr(self.federation, "store_kinds", {})),
         }
 
 

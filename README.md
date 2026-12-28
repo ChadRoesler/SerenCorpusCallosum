@@ -166,6 +166,7 @@ Every hit comes back with full provenance, so the merge is explainable rather th
 Three lists say what the fan actually did, because a timeout and "knows nothing" are different facts:
 
 - `stores_searched` - the stores that **answered** this call. An empty answer is still an answer.
+- `suggest` - where to look next: a short list of `{tool, args, why}`, each built only from something this call saw (a store that did not answer, a fact marked to recheck, a core at odds with a fact, a row that was replaced, a question that was a fact's own name, more episodes behind a core than came along, a row that keeps pictures, nothing found at all). At most four, usually empty, and it costs no call.
 - `failed` - stores that were fanned and did not answer, each with why (`timeout after 5.00s`, `ConnectionError: refused`, `HTTPStatusError: 401 ...`). Their hits are missing from the packet. A slow or down store degrades the result, it never takes the call down with it - but the response says so.
 - `skipped` - stores never bound at all (a config error such as an unknown `type`).
 

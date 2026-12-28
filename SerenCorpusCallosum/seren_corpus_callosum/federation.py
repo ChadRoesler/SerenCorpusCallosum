@@ -170,6 +170,16 @@ class Federation:
         return [b.adapter.name for b in self._stores]
 
     @property
+    def store_kinds(self) -> dict[str, str]:
+        """Each bound store's kind by name: "memory", "loci", or its adapter's
+        own class name for one this package does not ship (suggest.py)."""
+        out: dict[str, str] = {}
+        for b in self._stores:
+            cls = type(b.adapter).__name__
+            out[b.adapter.name] = "memory" if cls == "SerenMemoryAdapter" else "loci" if cls == "SerenLociAdapter" else cls
+        return out
+
+    @property
     def health(self) -> HealthTracker:
         """The health tracker collecting per-store metrics."""
         return self._health

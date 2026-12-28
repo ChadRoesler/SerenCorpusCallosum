@@ -134,6 +134,13 @@ class FailedStore(BaseModel):
     reason: str
 
 
+class Suggestion(BaseModel):
+    """One place to look next, built only from what this search saw (suggest.py)."""
+    tool: str
+    args: dict[str, Any] = Field(default_factory=dict)
+    why: str
+
+
 class SearchResponse(BaseModel):
     query: str
     hits: list[FusedHitOut]
@@ -142,3 +149,4 @@ class SearchResponse(BaseModel):
     stores_searched: list[str]              # the stores that ANSWERED this call (empty is an answer)
     failed: list[FailedStore] = Field(default_factory=list)   # fanned, did not answer, and why
     skipped: list[SkippedStore] = Field(default_factory=list)  # never bound (config error)
+    suggest: list[Suggestion] = Field(default_factory=list)   # where to look next, from what this call saw; usually empty

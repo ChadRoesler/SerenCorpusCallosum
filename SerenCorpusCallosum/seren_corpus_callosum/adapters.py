@@ -334,6 +334,11 @@ class SerenLociAdapter(_BaseAdapter):
                     "source": raw.get("source"),
                     **({"rests_on": [dict(r) for r in raw["rests_on"] if isinstance(r, dict)]}
                        if isinstance(raw.get("rests_on"), list) else {}),
+                    # a fact somebody has said may no longer hold: said on the row, so a
+                    # reader does not take a flagged fact for a settled one (suggest.py)
+                    **({"recheck": True} if raw.get("recheck") else {}),
+                    # how many exhibits the fact cites, so a reader knows there is something to look at
+                    **({"figures": int(raw["figures"])} if isinstance(raw.get("figures"), int) and raw["figures"] > 0 else {}),
                 },
             ))
         return hits
